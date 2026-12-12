@@ -489,6 +489,24 @@ tr.click:hover td:first-child{box-shadow:inset 1px 1px 0 var(--hov),inset 0 -1px
 tr.click:hover td:last-child{box-shadow:inset -1px 1px 0 var(--hov),inset 0 -1px 0 var(--hov)}
 .slot:hover,.mslot .pic:hover,.rvT:hover,.stg:hover,.extRow:hover,.mitem:hover,.mrow:hover,.cmpPair img:hover,.bulk:hover{border-color:var(--hov)!important;box-shadow:0 0 0 1px var(--hov)}
 .tabs button:hover,#tabs button:hover,nav button:hover{box-shadow:none}
+
+/* 通院記録 */
+.vSum{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin-bottom:8px;color:#444}
+.vWrap{overflow-x:auto}
+.vTab{width:100%;border-collapse:collapse;font-size:12.5px}.vTab th,.vTab td{padding:5px 6px;border-bottom:1px solid #eef0f4;text-align:left;vertical-align:top}
+.vTab th{font-size:12px;color:#555;background:#f7f8fb}.vTab .nw{white-space:nowrap}.vTab button{padding:2px 8px;font-size:12px}
+.vK{display:inline-block;background:#e8eefc;color:var(--accent);border-radius:4px;padding:0 5px;margin:0 3px 2px 0;font-size:11.5px}
+/* 治療前後の資料 */
+.pgPair{margin:2mm 0 3mm;break-inside:avoid}
+.pgCap{font-size:12px;font-weight:700;color:var(--cc,#14206e);margin-bottom:1mm}
+.pgTwo{display:grid;grid-template-columns:1fr 1fr;gap:3mm}
+.pgTwo figure{margin:0;text-align:center}.pgTwo img{width:100%;object-fit:contain;background:#f4f4f4;display:block}
+.pgTwo figcaption{font-size:10.5px;color:#444;margin-top:1mm}
+.pgNo{display:flex;align-items:center;justify-content:center;background:#f4f4f6;color:#aaa;font-size:11px}
+.pgTab{width:100%;border-collapse:collapse;font-size:12.5px;margin:2mm 0}.pgTab th,.pgTab td{padding:1.5mm 2mm;border-bottom:1px solid #e3e3e3;text-align:left}
+.pgTab th{background:#f7f8fb}
+@media print{ .pgTwo img{max-height:none} }
+.doc h4{break-after:avoid}.pgPair{break-inside:avoid}
 </style>
 </head>
 <body>
@@ -605,7 +623,6 @@ async function setDek(raw){ dekRaw = raw; dek = await crypto.subtle.importKey('r
 const normRec = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 function newRecoveryCode(){ const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (const x of rand(24)) s += A[x % 32]; return s.match(/.{4}/g).join('-'); }
 async function wrapWith(secret, iter){ const salt = rand(16); return {salt:b64(salt), ...(await aesEnc(await pbkdfKey(secret, salt, iter), dekRaw))}; }
-async function buildFileText(){ const body = await aesEnc(dek, enc(JSON.stringify(db))); return JSON.stringify({...header, iv:body.iv, ct:body.ct}); }
 async function openBody(f, raw){
   await setDek(raw);
   try { db = JSON.parse(dec(await aesDec(dek, f))); } catch(e){ throw new Error('データファイルが壊れているか、鍵が合いません'); }
@@ -773,11 +790,15 @@ async function save(){
   const v = ver;
   try {
     db.savedAt = new Date().toISOString();
+    await idbSet('draft', {fileId:header.fileId, text:await buildFileText(), at:db.savedAt});   // 先にこのPCへ一時保存（写真も中に入った状態）
+    if (mainId && mainVer){ const rv = await getVer(mainId); if (rv !== mainVer){ statusMsg = '⚠ 別の端末で更新されているため、保存を止めています'; showConflict(rv); return; } }
+    await uploadImages();                                                        // 新しい写真を1枚ずつ別ファイルで保存
     const text = await buildFileText();
-    await idbSet('draft', {fileId:header.fileId, text, at:db.savedAt});      // 先にこのPCへ一時保存
     if (!mainId) mainId = await dCreate(DATA_NAME, await dFolder(), text);
     else { await dailyBackup(); await dUpdate(mainId, text); }
+    mainVer = await getVer(mainId).catch(() => null);
     await idbDel('draft');
+    cleanupImages().catch(() => {});
     lastSize = text.length; statusMsg = '';
     if (ver === v) dirty = false;
   } catch(e){
@@ -798,6 +819,7 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.ke
 
 /* ================= ロック画面 ================= */
 function renderLock(msg = ''){
+  try { if (!msg && lockState === 'login' && sessionStorage.getItem('autolocked')){ msg = '一定時間操作がなかったため、自動でロックしました'; sessionStorage.removeItem('autolocked'); } } catch(e){}
   const L = $('#lock'), bioBtn = bioState.registered && bioState.possible ? `<button class="primary big" onclick="doBioLogin()">${BIO_NAME}で開く</button><div class="or">または</div>` : '';
   const pwBox = `<label>Ortho Notesのパスワード</label><input type="password" id="pw" autocomplete="current-password" onkeydown="if(event.key==='Enter')doPwLogin()">
       <button class="${bioBtn ? '' : 'primary '}big" style="margin-top:10px" onclick="doPwLogin()">開く</button>`;
@@ -838,6 +860,7 @@ async function loadFromDrive(){
     await fetchEmail();
     mainId = await findMain();
     if (!mainId){ lockState = MODE === 'pc' ? 'new' : 'nofile'; renderLock(); return; }
+    mainVer = await getVer(mainId).catch(() => null);
     mainText = await dDownload(mainId);
     if (MODE === 'viewer') await idbSet('cache', mainText);
     const bio = await idbGet('bio'); bioState.registered = !!(bio && bio.fileId === JSON.parse(mainText).fileId);
@@ -952,11 +975,12 @@ async function lockApp(){
 }
 function setView(v){
   view = v;
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v || (['case', 'mcase', 'doc', 'review', 'policy', 'compare'].includes(v) && b.dataset.v === 'cases')));
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v || (['case', 'mcase', 'doc', 'review', 'policy', 'compare', 'progress'].includes(v) && b.dataset.v === 'cases')));
   render();
 }
 function render(){
   const el = $('#view'), keepY = window.scrollY;
+  if (curCaseId && db){ const cc = db.cases.find(x => x.id === curCaseId); if (cc) ensureImages(cc); }
   if (view === 'cases') el.innerHTML = bioBanner() + (MODE === 'pc' ? renderCaseList() : renderMCaseList());
   else if (view === 'case') el.innerHTML = renderCase();
   else if (view === 'mcase') el.innerHTML = renderMCase();
@@ -967,6 +991,7 @@ function render(){
   else if (view === 'review'){ el.innerHTML = renderReview(); rvBind(); }
   else if (view === 'policy'){ el.innerHTML = renderPolicy(); polBind(); }
   else if (view === 'compare') el.innerHTML = renderCompare();
+  else if (view === 'progress') el.innerHTML = renderProgress();
   if (view === 'case') updateDerived();
   // 同じ画面の描き直し（ボタンを押したときなど）はスクロール位置を保つ。画面が変わったときだけ一番上へ
   const key = view + ':' + (curCaseId || '');
@@ -1104,6 +1129,7 @@ function renderMCase(){
     ${renderStageBar(c)}
     <div class="card"><h3>写真・レントゲン</h3><div class="muted" style="margin-bottom:6px">ここで撮った写真はiPhoneの「写真」アプリには残りません。自動でPCへ送られます。</div>
       <button style="margin-bottom:8px" onclick="pickBulk()">写真をまとめて追加（自動振り分け）</button>${slots}${mobileExtras(c)}</div>
+    ${(c.visits || []).length ? `<div class="card" id="visitCard">${renderVisits()}</div>` : ''}
     ${(c.scans || []).length ? `<div class="card"><h3>口腔内スキャン（3D）</h3><div id="scanCard">${renderScanCard()}</div></div>` : ''}
     <div class="card"><h3>問題リスト</h3>${r.warns.map(w => `<div class="alert bad">⚠ ${esc(w.t)}</div>`).join('')}
       ${ps.length ? `<ul class="plist" style="padding-left:18px;margin:0">${ps.map(p => `<li><span class="${p.lv === 2 ? 'z2' : 'z1'}">${esc(p.t)}</span><br><span class="muted">${esc(p.src)}</span></li>`).join('')}</ul>` : '<p class="muted">該当なし</p>'}</div>
@@ -1132,6 +1158,7 @@ function renderSettings(){
     <div class="card"><h3>Google Drive</h3>${gRow}
       <p class="muted">変更は数秒後に自動保存されます。1日1回、「${FOLDER_NAME}/backup」に過去14日分のコピーを残します。接続が切れている間の変更は、このPCに一時保存され、再接続したときに保存されます。</p>
       <div class="row"><button onclick="scanInbox(true)">iPhoneから届いた写真を確認</button><button onclick="if(confirm('ロックして、別のGoogleアカウントでログインし直しますか？')){switchGoogle();lockApp()}">別のGoogleアカウントにする</button></div></div>
+    ${renderAutoLockCard()}
     ${renderSettingsBase()}`;
 }
 async function changePw(){
@@ -3752,7 +3779,7 @@ function renderCompare(){
   const dxRows = DXS.map(d => { const a = dxValue(A, d.k).v, b = dxValue(B, d.k).v; if (!a && !b) return ''; return `<tr><td>${d.t}</td><td></td><td>${esc(a || '—')}</td><td>${esc(b || '—')}</td><td>${a && b && a !== b ? '変化' : ''}</td></tr>`; }).join('');
   const head = `<tr><th>項目</th><th>標準</th><th class="ca">${esc(la)}</th><th class="cb">${esc(lb)}</th><th>変化</th></tr>`;
   return `<div class="row noprint caseHead" style="justify-content:space-between"><div class="row"><button onclick="setView('case')">← 症例に戻る</button><span class="tag">${esc(c.caseId)}</span><b>時点の比較</b></div>
-      <div class="row"><span class="ca">●</span>${sel('a', sa.id)}<span>と</span><span class="cb">●</span>${sel('b', sb.id)}<button onclick="window.print()">印刷</button></div></div>
+      <div class="row"><span class="ca">●</span>${sel('a', sa.id)}<span>と</span><span class="cb">●</span>${sel('b', sb.id)}<button onclick="window.print()">印刷</button><button class="primary" onclick="openProgress()">患者さん向けの資料にする</button></div></div>
     <div class="cmpWrap">
       <div class="card"><h3>写真</h3><div class="cmpRow cmpHead"><div class="cmpLab"></div><div class="cmpPair"><div class="ca">${esc(la)}</div><div class="cb">${esc(lb)}</div></div></div>${photos}</div>
       <div class="card"><h3>セファロ分析</h3>
@@ -3767,6 +3794,223 @@ function cmpZoom(k){
   $('#modalInner').innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:8px"><b>${esc(IMG_NAME[k])}</b><button onclick="$('#modal').classList.remove('wide');closeModal()">閉じる</button></div>
     <div class="cmpBig"><div><div class="ca">${esc(stageLabel(sa))}</div>${im(A)}</div><div><div class="cb">${esc(stageLabel(sb))}</div>${im(B)}</div></div>`;
   $('#modal').classList.remove('hidden'); $('#modal').classList.add('wide');
+}
+
+/* ================= 1) 写真を1枚ずつ別ファイルで保存（暗号化） =================
+   症例データ（.onotes）には写真の「参照（ref）」だけを入れ、写真そのものは Google Drive の
+   「OrthoNotes/images」に1枚ずつ暗号化して保存する。開いた症例の写真だけを読み込むので、症例が増えても軽い。
+   まだアップロードしていない写真は、今まで通り症例データの中に入れておく（消えることはない）。 */
+const IMG_SRC = new Map();                 // ref → 読み込み済み/アップロード済みの src（同じなら変更なし）
+const IMG_LOADING = new Map();             // caseId → Promise
+function imageSets(c){
+  const sets = [];
+  if (c.images) sets.push(c.images);
+  if (Array.isArray(c.stages)) for (const s of c.stages) if (s.data && s.data.images) sets.push(s.data.images);
+  return sets;
+}
+function* allImages(){ if (!db) return; for (const c of db.cases) for (const ims of imageSets(c)) for (const k in ims){ const im = ims[k]; if (im && typeof im === 'object') yield {c, k, im}; } }
+const IMG_FIELDS = [['src', 'ref', 'rid'], ['base', 'bref', 'brid']];   // 画像本体／書き込み前の画像
+function dataUrlBytes(u){ const i = u.indexOf(','); const bin = atob(u.slice(i + 1)); const b = new Uint8Array(bin.length); for (let j = 0; j < bin.length; j++) b[j] = bin.charCodeAt(j); return {bytes:b, mime:(u.slice(5, u.indexOf(';')) || 'image/jpeg')}; }
+function bytesDataUrl(b){ const mime = b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0x52 && b[1] === 0x49 ? 'image/webp' : 'image/jpeg'; let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return `data:${mime};base64,${btoa(s)}`; }
+async function encImg(bytes){ const iv = rand(12), ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, dek, bytes)); const out = new Uint8Array(16 + ct.length); out.set(enc('ONI1'), 0); out.set(iv, 4); out.set(ct, 16); return out; }
+async function decImg(u8){ if (dec(u8.subarray(0, 4)) !== 'ONI1') throw new Error('写真ファイルの形式が違います'); return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM', iv:u8.slice(4, 16)}, dek, u8.subarray(16))); }
+// 保存用の文字列：アップロード済みで変更のない写真は src を外す
+async function buildFileText(){
+  const json = JSON.stringify(db, function(key, value){
+    if ((key === 'src' || key === 'base') && this && typeof value === 'string'){
+      const f = IMG_FIELDS.find(x => x[0] === key), ref = this[f[1]];
+      if (ref && this[f[2]] && IMG_SRC.get(ref) === value) return undefined;
+    }
+    return value;
+  });
+  const body = await aesEnc(dek, enc(json)); return JSON.stringify({...header, iv:body.iv, ct:body.ct});
+}
+async function uploadImages(){
+  const todo = [];
+  for (const {im} of allImages()) for (const [sk, rk, dk] of IMG_FIELDS){
+    const v = im[sk]; if (typeof v !== 'string' || !v.startsWith('data:')) continue;
+    if (im[rk] && im[dk] && IMG_SRC.get(im[rk]) === v) continue;
+    todo.push([im, sk, rk, dk, v]);
+  }
+  if (!todo.length) return;
+  const folder = await dFolder('images', await dFolder());
+  let n = 0;
+  for (const [im, sk, rk, dk, v] of todo){
+    statusMsg = `写真を保存しています（${++n}/${todo.length}）`; updateStatus();
+    const id = uid(), encd = await encImg(dataUrlBytes(v).bytes);
+    const driveId = await dCreate(`img_${id}.onimg`, folder, new Blob([encd]));
+    if (im[sk] === v){ im[rk] = id; im[dk] = driveId; IMG_SRC.set(id, v); }   // 途中で書き換わっていたら次回に回す
+    try { await idbSet('img:' + id, encd); } catch(e){}
+  }
+  statusMsg = '';
+}
+async function loadImg(im, sk, rk, dk){
+  const id = im[rk]; if (!id || typeof im[sk] === 'string') return;
+  let b = await idbGet('img:' + id).catch(() => null);
+  if (!b){ if (!tokenOk()) return; b = new Uint8Array(await dDownloadBin(im[dk])); try { await idbSet('img:' + id, b); } catch(e){} }
+  const src = bytesDataUrl(await decImg(new Uint8Array(b)));
+  if (im[rk] === id && typeof im[sk] !== 'string'){ im[sk] = src; IMG_SRC.set(id, src); }
+}
+function caseNeedsImages(c){ for (const ims of imageSets(c)) for (const k in ims){ const im = ims[k]; if (im && ((im.ref && typeof im.src !== 'string') || (im.bref && typeof im.base !== 'string'))) return true; } return false; }
+function ensureImages(c){
+  if (!c || !caseNeedsImages(c)) return Promise.resolve();
+  if (IMG_LOADING.has(c.id)) return IMG_LOADING.get(c.id);
+  const p = (async () => {
+    const jobs = [];
+    for (const ims of imageSets(c)) for (const k in ims){ const im = ims[k]; if (!im) continue; for (const f of IMG_FIELDS) if (im[f[1]] && typeof im[f[0]] !== 'string') jobs.push([im, ...f]); }
+    let i = 0, failed = 0;
+    const worker = async () => { while (i < jobs.length){ const j = jobs[i++]; try { await loadImg(...j); } catch(e){ failed++; } } };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    IMG_LOADING.delete(c.id);
+    if (curCaseId === c.id && ['case', 'mcase', 'doc', 'review', 'compare', 'policy', 'progress'].includes(view) && !$('#modal:not(.hidden)')) render();
+    if (failed) console.warn('写真の読み込みに失敗:', failed);
+  })();
+  IMG_LOADING.set(c.id, p); return p;
+}
+async function listAll(q){   // ページ送りしながら全部
+  const out = []; let tok = '';
+  do { const p = new URLSearchParams({q, spaces:'drive', fields:'nextPageToken,files(id,name,modifiedTime)', pageSize:'1000'}); if (tok) p.set('pageToken', tok);
+    const r = await gjson('/drive/v3/files?' + p); out.push(...(r.files || [])); tok = r.nextPageToken || ''; } while (tok);
+  return out;
+}
+async function cleanupImages(){   // どの症例からも使われなくなって15日以上たった写真ファイルを削除（バックアップの保存期間に合わせる）
+  const key = 'imggc:' + header.fileId, t = today();
+  if ((await idbGet(key).catch(() => null)) === t) return;
+  const used = new Set();
+  for (const {im} of allImages()) for (const f of IMG_FIELDS) if (im[f[2]]) used.add(im[f[2]]);
+  const folder = await dFolder('images', await dFolder()), limit = Date.now() - 15 * 864e5;
+  const files = await listAll(`'${folder}' in parents and trashed=false`);
+  for (const f of files) if (!used.has(f.id) && new Date(f.modifiedTime).getTime() < limit) await dDelete(f.id).catch(() => {});
+  await idbSet(key, t);
+}
+
+/* ================= 2) 別の端末での更新に気づく（上書き防止） ================= */
+let mainVer = null, conflictOpen = false;
+async function getVer(id){ const r = await gjson(`/drive/v3/files/${id}?fields=version,modifiedTime`); return r.version; }
+function showConflict(remoteVer){
+  if (conflictOpen) return; conflictOpen = true;
+  $('#modalInner').innerHTML = `<h2>別の端末でデータが更新されています</h2>
+    <p>このPCで開いている間に、別のPC（またはブラウザのタブ）で Ortho Notes のデータが保存されました。このまま保存すると、別の端末での変更が消えてしまいます。</p>
+    <div class="alert">${dirty ? 'この画面には、まだ保存していない変更があります。' : 'この画面に、未保存の変更はありません。'}</div>
+    <div style="display:grid;gap:8px;margin-top:10px">
+      <button class="primary" onclick="conflictReload()">最新のデータを読み込み直す${dirty ? '（この画面の未保存の変更は消えます）' : ''}</button>
+      ${dirty ? `<button onclick="conflictOverwrite('${remoteVer}')">この画面の内容で上書き保存する（別の端末での変更が消えます）</button>` : ''}
+      <button onclick="conflictOpen=false;closeModal()">あとで決める（保存は止めたままにします）</button></div>`;
+  $('#modal').classList.remove('hidden');
+}
+async function conflictReload(){ dirty = false; await idbDel('draft').catch(() => {}); location.reload(); }
+function conflictOverwrite(v){ mainVer = v; conflictOpen = false; closeModal(); save(); }
+async function checkRemote(){   // 画面に戻ってきたときなどに確認
+  if (MODE !== 'pc' || !db || !mainId || !mainVer || !tokenOk() || saving) return;
+  try { const v = await getVer(mainId); if (v !== mainVer) showConflict(v); } catch(e){}
+}
+window.addEventListener('focus', () => checkRemote());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkRemote(); });
+
+/* ================= 3) 自動ロック ================= */
+let lastAct = Date.now();
+['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'].forEach(ev => window.addEventListener(ev, () => { lastAct = Date.now(); }, {passive:true, capture:true}));
+function autoLockMin(){ const v = db && db.settings && db.settings.autoLock; return v === undefined || v === null || v === '' ? 15 : +v; }
+let autoLocking = false;
+setInterval(async () => {
+  if (!db || autoLocking) return; const m = autoLockMin(); if (!m) return;
+  if (Date.now() - lastAct < m * 60000) return;
+  autoLocking = true;
+  try { if (MODE === 'pc' && dirty) await save(); } catch(e){}
+  // 保存できなかった変更は、このPCに暗号化して一時保存されている（次に開いたときに復元できる）
+  dirty = false; db = null; dek = null; dekRaw = null;
+  try { sessionStorage.setItem('autolocked', '1'); } catch(e){}
+  location.reload();
+}, 15000);
+function renderAutoLockCard(){
+  const m = autoLockMin();
+  return `<div class="card"><h3>自動ロック</h3><p class="muted">操作しない時間が続くと、自動でロックします（保存していない変更は先に保存します）。医院の共有PCで開いたまま離れたときの対策です。</p>
+    <div class="row"><select style="width:auto" onchange="db.settings.autoLock=+this.value;markDirty()">${[[0, 'しない'], [5, '5分'], [10, '10分'], [15, '15分（おすすめ）'], [30, '30分'], [60, '60分']].map(([v, l]) => `<option value="${v}" ${m === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <span class="muted">この端末だけでなく、iPhoneにも同じ設定が使われます。</span></div></div>`;
+}
+
+/* ================= 通院記録 ================= */
+const VISIT_KINDS = ['検査', '装置装着', '調整', 'ワイヤー交換', 'TAD埋入', '抜歯', '装置撤去', '保定装置', '経過観察'];
+const WIRE_SUGGEST = ['.012 NiTi', '.014 NiTi', '.016 NiTi', '.018 NiTi', '.016×.022 NiTi', '.017×.025 NiTi', '.018×.025 NiTi', '.019×.025 NiTi', '.016×.022 SS', '.017×.025 SS', '.018×.025 SS', '.019×.025 SS', '.017×.025 TMA', '.019×.025 TMA'];
+function visitsOf(c){ return (c.visits || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')); }
+function renderVisits(){
+  const c = curCase(), V = visitsOf(c), ro = MODE !== 'pc';
+  const first = V.length ? V[V.length - 1].date : '', last = V[0];
+  const months = first && last ? Math.max(0, Math.round((new Date(last.date) - new Date(first)) / (30.44 * 864e5))) : null;
+  const nextAppt = V.find(v => v.nextDate) ;
+  return `<h3 class="hbtn">通院記録${!ro ? '<button onclick="openVisit()">＋ 来院を記録</button>' : ''}</h3>
+    ${V.length ? `<div class="vSum"><span>来院 <b>${V.length}</b> 回</span>${months != null ? `<span>記録の期間 <b>${months}</b> か月</span>` : ''}${last ? `<span>前回 <b>${esc(last.date.replace(/-/g, '/'))}</b></span>` : ''}${nextAppt && nextAppt === V[0] && V[0].nextDate ? `<span>次回予約 <b>${esc(V[0].nextDate.replace(/-/g, '/'))}</b></span>` : ''}</div>
+    <div class="vWrap"><table class="vTab"><tr><th>日付</th><th>処置</th><th>上顎ワイヤー</th><th>下顎ワイヤー</th><th>ゴム・その他</th><th>次回の予定</th>${ro ? '' : '<th></th>'}</tr>
+    ${V.map(v => `<tr><td class="nw">${esc((v.date || '').replace(/-/g, '/'))}</td><td>${(v.kinds || []).map(k => `<span class="vK">${esc(k)}</span>`).join('')}${v.proc ? `<div>${esc(v.proc)}</div>` : ''}${v.memo ? `<div class="muted">${esc(v.memo)}</div>` : ''}</td>
+      <td class="nw">${esc(v.wireU || '')}</td><td class="nw">${esc(v.wireL || '')}</td><td>${esc(v.elastic || '')}</td><td>${esc(v.next || '')}${v.nextDate ? `<div class="muted">予約 ${esc(v.nextDate.replace(/-/g, '/'))}</div>` : ''}</td>
+      ${ro ? '' : `<td class="nw"><button onclick="openVisit('${v.id}')">編集</button></td>`}</tr>`).join('')}</table></div>` : '<p class="muted">まだ記録はありません。</p>'}`;
+}
+function refreshVisits(){ const el = $('#visitCard'); if (el) el.innerHTML = renderVisits(); }
+function openVisit(id){
+  const c = curCase(); c.visits = c.visits || [];
+  const v = id ? c.visits.find(x => x.id === id) : null, prev = visitsOf(c)[0] || {};
+  const d = v || {date:today(), kinds:[], wireU:prev.wireU || '', wireL:prev.wireL || '', elastic:prev.elastic || ''};
+  $('#modalInner').innerHTML = `<h2>${v ? '来院記録を編集' : '来院を記録'}</h2>
+    <div class="grid g2"><div><label>日付</label><input type="date" id="vDate" value="${esc(d.date || '')}"></div><div><label>次回の予約日</label><input type="date" id="vNextDate" value="${esc(d.nextDate || '')}"></div></div>
+    <label style="margin-top:8px">処置</label><div class="row" style="flex-wrap:wrap;gap:4px" id="vKinds">${VISIT_KINDS.map(k => `<button class="clChip ${(d.kinds || []).includes(k) ? 'on' : ''}" onclick="this.classList.toggle('on')">${k}</button>`).join('')}</div>
+    <textarea id="vProc" style="margin-top:6px;min-height:50px" placeholder="処置の内容">${esc(d.proc || '')}</textarea>
+    <datalist id="wireList">${WIRE_SUGGEST.map(w => `<option value="${w}">`).join('')}</datalist>
+    <div class="grid g2" style="margin-top:8px"><div><label>上顎ワイヤー</label><input id="vWU" list="wireList" value="${esc(d.wireU || '')}"></div><div><label>下顎ワイヤー</label><input id="vWL" list="wireList" value="${esc(d.wireL || '')}"></div></div>
+    <label style="margin-top:8px">ゴム・その他の装置</label><input id="vEl" value="${esc(d.elastic || '')}">
+    <label style="margin-top:8px">次回の予定</label><input id="vNext" value="${esc(d.next || '')}">
+    <label style="margin-top:8px">メモ</label><textarea id="vMemo" style="min-height:50px">${esc(d.memo || '')}</textarea>
+    <div class="muted" style="margin-top:4px">${v ? '' : 'ワイヤー・ゴムは前回の記録を引き継いでいます。'}</div>
+    <div class="row" style="justify-content:space-between;margin-top:12px">${v ? `<button class="danger" onclick="delVisit('${v.id}')">この記録を削除</button>` : '<span></span>'}
+      <span class="row"><button onclick="closeModal()">キャンセル</button><button class="primary" onclick="saveVisit(${v ? `'${v.id}'` : 'null'})">保存</button></span></div>`;
+  $('#modal').classList.remove('hidden');
+}
+function saveVisit(id){
+  const c = curCase(), val = s => $(s).value.trim();
+  const o = {date:$('#vDate').value, nextDate:$('#vNextDate').value, kinds:[...document.querySelectorAll('#vKinds .clChip.on')].map(b => b.textContent), proc:val('#vProc'), wireU:val('#vWU'), wireL:val('#vWL'), elastic:val('#vEl'), next:val('#vNext'), memo:val('#vMemo')};
+  if (!o.date) return alert('日付を入れてください');
+  if (id){ Object.assign(c.visits.find(x => x.id === id), o); } else c.visits.push({id:uid(), ...o});
+  c.updated = new Date().toISOString(); markDirty(); closeModal(); refreshVisits();
+}
+function delVisit(id){ if (!confirm('この来院記録を削除しますか？')) return; const c = curCase(); c.visits = c.visits.filter(x => x.id !== id); markDirty(); closeModal(); refreshVisits(); }
+function visitSummaryLines(c){
+  return visitsOf(c).slice(0, 6).map(v => `${(v.date || '').replace(/-/g, '/')}：${[(v.kinds || []).join('・'), v.proc, v.wireU ? '上 ' + v.wireU : '', v.wireL ? '下 ' + v.wireL : '', v.elastic, v.next ? '次回 ' + v.next : ''].filter(Boolean).join(' ／ ')}`);
+}
+
+/* ================= 治療前後の説明資料（2つの時点の比較を患者さん向けに） ================= */
+function openProgress(){ setView('progress'); }
+function renderProgress(){
+  const c = curCase(); ensureStages(c);
+  const sa = c.stages.find(s => s.id === CMP.a) || c.stages[0], sb = c.stages.find(s => s.id === CMP.b) || c.stages[c.stages.length - 1];
+  const A = cmpCase(c, sa.id), B = cmpCase(c, sb.id), la = stageLabel(sa), lb = stageLabel(sb), k = clinicOf(c) || {}, cc = k.color || '#14206e';
+  const dA = (sa.id === c.stageId ? c.examDate : sa.date) || sa.date || '', dB = (sb.id === c.stageId ? c.examDate : sb.date) || sb.date || '';
+  const pair = (keys, h) => keys.filter(key => ((A.images || {})[key] || (B.images || {})[key]) && ((A.images || {})[key] || {}).inDoc !== false && ((B.images || {})[key] || {}).inDoc !== false)
+    .map(key => { const ia = (A.images || {})[key], ib = (B.images || {})[key];
+      return `<div class="pgPair"><div class="pgCap">${esc(IMG_NAME[key].replace(/^.*（|）$/g, ''))}</div><div class="pgTwo">
+        <figure>${ia ? `<img src="${ia.src || ''}" style="height:${h}mm" alt="">` : `<div class="pgNo" style="height:${h}mm">なし</div>`}<figcaption>${esc(la)}</figcaption></figure>
+        <figure>${ib ? `<img src="${ib.src || ''}" style="height:${h}mm" alt="">` : `<div class="pgNo" style="height:${h}mm">なし</div>`}<figcaption>${esc(lb)}</figcaption></figure></div></div>`; }).join('');
+  let n = 1;
+  const face = pair(['faceF', 'faceS', 'faceSm'], 52), io = pair(['ioF', 'ioR', 'ioL', 'ioUp', 'ioLo'], 34), xr = pair(['pano', 'cephLat', 'cephPA'], 48);
+  const vA = cephVals(A), vB = cephVals(B), hasCeph = CEPH.some(it => vA[it.k] != null) && CEPH.some(it => vB[it.k] != null);
+  const mrow = [['oj', '前歯の前後のずれ（オーバージェット）', 'mm'], ['ob', '前歯の上下の重なり（オーバーバイト）', 'mm'], ['molarR', '奥歯のかみ合わせ（右）', ''], ['molarL', '奥歯のかみ合わせ（左）', ''], ['midU', '上の前歯の真ん中', ''], ['midL', '下の前歯の真ん中', '']]
+    .filter(([key]) => String((A.model || {})[key] ?? '').trim() || String((B.model || {})[key] ?? '').trim());
+  const mv = (C, key, u) => { const s = String((C.model || {})[key] ?? '').trim(); return s ? esc(s + (u && /^[-+＋]?\d+(\.\d+)?$/.test(s) ? u : '')) : '—'; };
+  const note = (c.progressNote || '').trim();
+  return `<div class="row noprint caseHead" style="justify-content:space-between"><div class="row"><button onclick="setView('compare')">← 比較に戻る</button><b>治療経過のご説明（資料）</b></div>
+      <div class="row"><button class="primary" onclick="window.print()">印刷・PDF保存</button></div></div>
+    <div class="card noprint"><label>先生からのコメント（資料の最後に載ります）</label><textarea data-p="progressNote" style="min-height:70px" oninput="clearTimeout(window._pgT);window._pgT=setTimeout(()=>{const e=document.getElementById('pgNote');if(e)e.innerHTML=esc(curCase().progressNote||'').replace(/\\n/g,'<br>')},300)">${esc(c.progressNote || '')}</textarea>
+      <div class="muted">比べる時点は「時点の比較」画面で選んだものです（${esc(la)} と ${esc(lb)}）。</div></div>
+    <div class="docwrap"><div class="doc" style="--cc:${esc(cc)}">
+      <div class="dhead">${k.logo ? `<img src="${k.logo}" alt="">` : ''}<span class="cn">${esc(k.name || '')}</span></div>
+      <div class="dtitle">治療経過のご説明</div>
+      <div class="dmeta">${esc(c.name || '')} 様　　${esc(la)}${dA ? '（' + esc(dA.replace(/-/g, '/')) + '）' : ''} → ${esc(lb)}${dB ? '（' + esc(dB.replace(/-/g, '/')) + '）' : ''}${db.settings.doctor ? '　　担当医：' + esc(db.settings.doctor) : ''}</div>
+      ${face ? `<h4>${n++}. お顔の変化</h4>${face}` : ''}
+      ${io ? `<h4>${n++}. お口の中の変化</h4>${io}` : ''}
+      ${xr ? `<h4>${n++}. レントゲン写真の変化</h4>${xr}` : ''}
+      ${hasCeph ? `<h4 class="${face || io || xr ? 'pb' : ''}">${n++}. 骨格と歯の傾きの変化（セファロ分析）</h4><div class="note">黒い線が${esc(la)}、赤い線が${esc(lb)}です。中央の縦線に近いほど標準的な値です。</div>${polygonCompareSVG(A, B, la, lb)}` : ''}
+      ${mrow.length ? `<h4>${n++}. かみ合わせの変化</h4><table class="pgTab"><tr><th></th><th>${esc(la)}</th><th>${esc(lb)}</th></tr>${mrow.map(([key, l, u]) => `<tr><td>${l}</td><td>${mv(A, key, u)}</td><td><b>${mv(B, key, u)}</b></td></tr>`).join('')}</table>` : ''}
+      ${note ? `<h4>${n++}. 担当医からのコメント</h4><p class="txt" id="pgNote">${esc(note).replace(/\n/g, '<br>')}</p>` : '<p class="txt" id="pgNote"></p>'}
+      <div class="dfoot"><span>${esc(k.name || '')}</span><span>${esc(k.address || '')}${k.tel ? '　TEL ' + esc(k.tel) : ''}</span></div>
+    </div></div>`;
 }
 
 const clinicOf = c => db.clinics.find(x => x.id === c.clinicId) || null;
@@ -3901,6 +4145,8 @@ function renderCase(){
     <div class="card"><h3>所見メモ（自由記載）</h3>${fld('memo', '', 'textarea', 'style="min-height:90px"')}</div>
 
     <div class="card"><h3>治療方針の候補（エビデンス付き）</h3><div id="propBox"></div></div>
+
+    <div class="card" id="visitCard">${renderVisits()}</div>
 
     <div class="card"><h3>説明資料に載せる内容</h3>
       <div class="muted" style="margin-bottom:8px">ポリゴン図の解説（空欄の項目は資料に表示されません）</div>
@@ -4330,6 +4576,7 @@ function buildSummary(c){
   if ((c.memo || '').trim()){ L.push(''); L.push('■ 所見メモ'); L.push(c.memo.trim()); }
   const dxl = dxSummaryLines(c); if (dxl.length){ L.push(''); L.push('■ 診断のまとめ'); dxl.forEach(x => L.push(x)); }
   const pl = policySummaryLines(c); if (pl.length){ L.push(''); L.push('■ 治療方針（診断書）'); pl.forEach(x => L.push(x)); }
+  const vl = visitSummaryLines(c); if (vl.length){ L.push(''); L.push('■ 通院記録（新しい順）'); vl.forEach(x => L.push(x)); }
   const inl = imageNotesLines(c); if (inl.length){ L.push(''); L.push('■ 画像ごとの所見'); inl.forEach(x => L.push(x)); }
   if ((c.scans || []).length){ L.push(''); L.push('■ 口腔内スキャン：' + c.scans.map(s => s.jaw).join('・') + ' 登録済み'); }
   if (r.problems.length){ L.push(''); L.push('■ 問題リスト（自動判定）'); r.problems.forEach(p => L.push('・' + p.t)); }
