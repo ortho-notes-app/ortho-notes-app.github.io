@@ -577,6 +577,9 @@ tr.click:hover td:last-child{box-shadow:inset -1px 1px 0 var(--hov),inset 0 -1px
 @keyframes aiB{0%,80%,100%{opacity:.3}40%{opacity:1}}
 @media print{#aiFab,#aiPanel{display:none!important}}
 @media (max-width:700px){#aiPanel{right:6px;left:6px;width:auto;bottom:76px;height:calc(100vh - 100px)}#aiFab{right:14px;bottom:14px}}
+.cephFold>summary{cursor:pointer;font-weight:700;color:var(--navy);padding:6px 10px;border:1px solid #dfe3ee;border-radius:8px;background:#f7f8fc;list-style-position:inside}
+.cephFold>summary:hover{border-color:#7cc8f2}
+.cephFold[open]>summary{margin-bottom:2px}
 </style>
 </head>
 <body>
@@ -4488,8 +4491,9 @@ function renderCase(){
     <div class="card" id="scanCardWrap"><h3>口腔内スキャン（3D）</h3><div id="scanCard">${renderScanCard()}</div></div>
 
     <div class="card" ondragover="event.preventDefault()" ondrop="event.preventDefault();const f=[...event.dataTransfer.files].find(x=>x.type.startsWith('image/'));if(f)cephShotFile(f)"><h3>セファロ分析（WinCephの並び順）</h3><div class="row" style="margin-bottom:8px"><button class="primary" onclick="pickCephShot()">スクリーンショットから読み取る</button><span class="muted">WinCephの分析画面をコピーして、この画面で Ctrl+V（貼り付け）やドラッグでも読み取れます</span></div>
-      <div class="muted" style="margin-bottom:6px">Enterキーで次の項目へ進みます。FMIAが空欄のときは 180 − FMA − IMPA の計算値を使います。</div>
-      <table class="ceph"><tr class="muted"><td>項目</td><td>標準値</td><td>値</td><td>SD</td><td></td></tr>${cephRows}</table>
+      <details class="cephFold" ${window._cephOpen ? 'open' : ''} ontoggle="window._cephOpen=this.open"><summary>計測値を入力・確認する <span class="muted">（${Object.values(curCase().ceph || {}).filter(v => String(v ?? '').trim() !== '').length}項目入力済み）</span></summary>
+      <div class="muted" style="margin:8px 0 6px">Enterキーで次の項目へ進みます。FMIAが空欄のときは 180 − FMA − IMPA の計算値を使います。</div>
+      <table class="ceph"><tr class="muted"><td>項目</td><td>標準値</td><td>値</td><td>SD</td><td></td></tr>${cephRows}</table></details>
     </div>
 
     <div class="card"><h3 class="hbtn">模型分析（任意）<button onclick="openReviewFor('io')">写真を見ながら書く</button></h3>
