@@ -572,7 +572,7 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
 function num(s){
   if (s === null || s === undefined) return null;
-  s = String(s).trim().replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[－−ー‐]/g, '-');
+  s = String(s).trim().replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[－−ー‐]/g, '-').replace(/＋/g, '+').replace(/^[^0-9+\-.]+/, '');
   if (s === '' || s === '-') return null;
   const v = parseFloat(s); return isNaN(v) ? null : v;
 }
