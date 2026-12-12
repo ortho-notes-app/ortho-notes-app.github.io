@@ -975,7 +975,7 @@ async function lockApp(){
 }
 function setView(v){
   view = v;
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v || (['case', 'mcase', 'doc', 'review', 'policy', 'compare', 'progress'].includes(v) && b.dataset.v === 'cases')));
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v || (['case', 'mcase', 'doc', 'review', 'policy', 'compare', 'progress', 'visits'].includes(v) && b.dataset.v === 'cases')));
   render();
 }
 function render(){
@@ -992,6 +992,7 @@ function render(){
   else if (view === 'policy'){ el.innerHTML = renderPolicy(); polBind(); }
   else if (view === 'compare') el.innerHTML = renderCompare();
   else if (view === 'progress') el.innerHTML = renderProgress();
+  else if (view === 'visits') el.innerHTML = renderVisitsView();
   if (view === 'case') updateDerived();
   // 同じ画面の描き直し（ボタンを押したときなど）はスクロール位置を保つ。画面が変わったときだけ一番上へ
   const key = view + ':' + (curCaseId || '');
@@ -1122,14 +1123,13 @@ function renderMCase(){
     return `<div class="mslot"><div class="pic" onclick="${im ? `viewImg('${key}')` : `pickImg('${key}')`}">${im ? `<img src="${im.src}" alt="">${im.pending ? '<span class="pend">未送信</span>' : im.sent ? '<span class="pend sent">送信済み</span>' : ''}` : '＋ 撮影'}</div>
       <div class="cap">${n}</div>${im ? `<div><button onclick="pickImg('${key}')">撮り直す</button> <button onclick="openEditor('${key}')">編集</button></div>` : ''}</div>`; }).join('')}</div>`).join('');
   const ps = r.problems.slice().sort((x, y) => y.lv - x.lv);
-  return `<div class="row" style="justify-content:space-between;margin-bottom:10px"><button onclick="curCaseId=null;setView('cases')">← 一覧</button><span class="row">${c.policy ? `<button onclick="setView('policy')">治療方針</button>` : ''}<button class="primary" onclick="setView('doc')">説明資料を見せる</button></span></div>
+  return `<div class="row" style="justify-content:space-between;margin-bottom:10px"><button onclick="curCaseId=null;setView('cases')">← 一覧</button><span class="row">${(c.visits || []).length ? `<button onclick="setView('visits')">通院記録</button>` : ''}${c.policy ? `<button onclick="setView('policy')">治療方針</button>` : ''}<button class="primary" onclick="setView('doc')">説明資料を見せる</button></span></div>
     <div class="card"><div><span class="tag">${esc(c.caseId)}</span> <b style="font-size:17px">${esc(c.name || '（氏名未入力）')}</b></div>
       <div class="muted" style="margin-top:4px">${esc(k ? k.name : '')}${a ? ' ・ ' + a.txt : ''}${c.sex ? ' ・ ' + esc(c.sex) : ''}${c.examDate ? ' ・ 検査日 ' + esc(c.examDate.replace(/-/g, '/')) : ''}</div>
       ${c.chief ? `<div style="margin-top:6px">主訴：${esc(c.chief)}</div>` : ''}${c.wish ? `<div class="muted">希望：${esc(c.wish)}</div>` : ''}</div>
     ${renderStageBar(c)}
     <div class="card"><h3>写真・レントゲン</h3><div class="muted" style="margin-bottom:6px">ここで撮った写真はiPhoneの「写真」アプリには残りません。自動でPCへ送られます。</div>
       <button style="margin-bottom:8px" onclick="pickBulk()">写真をまとめて追加（自動振り分け）</button>${slots}${mobileExtras(c)}</div>
-    ${(c.visits || []).length ? `<div class="card" id="visitCard">${renderVisits()}</div>` : ''}
     ${(c.scans || []).length ? `<div class="card"><h3>口腔内スキャン（3D）</h3><div id="scanCard">${renderScanCard()}</div></div>` : ''}
     <div class="card"><h3>問題リスト</h3>${r.warns.map(w => `<div class="alert bad">⚠ ${esc(w.t)}</div>`).join('')}
       ${ps.length ? `<ul class="plist" style="padding-left:18px;margin:0">${ps.map(p => `<li><span class="${p.lv === 2 ? 'z2' : 'z1'}">${esc(p.t)}</span><br><span class="muted">${esc(p.src)}</span></li>`).join('')}</ul>` : '<p class="muted">該当なし</p>'}</div>
@@ -2822,7 +2822,7 @@ function policySummaryLines(c){
 function polApplList(p){ const ap = p.appl || {}; return POL_APPL.filter(x => ap[x]).concat(POL_APPL_TXT.filter(([k]) => ap[k]).map(([k, l]) => l + (p[k] ? `（${p[k]}）` : ''))); }
 function renderPolCard(){
   const c = curCase(), p = c.policy;
-  if (!p) return `<div class="muted">治療方針・治療期間・装置・注意点は「治療方針（診断書）」で入力します。入力した内容は説明資料にもそのまま載ります。</div><button style="margin-top:6px" class="primary" onclick="openPolicy()">治療方針（診断書）を作る</button>`;
+  if (!p) return `<div class="muted">治療方針・治療期間・装置・注意点は「治療方針」で入力します。入力した内容は説明資料にもそのまま載ります。</div><button style="margin-top:6px" class="primary" onclick="openPolicy()">治療方針を作る</button>`;
   const ap = polApplList(p);
   return `<div class="polMini">
     <div><b>抜歯</b>：${polExt(p).length ? esc(extPlansText(p)) : '未選択'}</div>
@@ -2830,7 +2830,7 @@ function renderPolCard(){
     <div><b>治療期間</b>：${esc(p.period || '未入力')}</div>
     <div><b>治療方針</b>：${(p.plan || '').trim() ? `<div class="pmPlan">${palText(p.plan)}</div>` : '未入力'}</div>
     <div><b>注意点</b>：${(p.cautions || []).filter(t => (t || '').trim()).length}項目</div></div>
-    <button style="margin-top:6px" class="primary" onclick="openPolicy()">治療方針（診断書）を編集</button>`;
+    <button style="margin-top:6px" class="primary" onclick="openPolicy()">治療方針を編集</button>`;
 }
 function refreshPolCard(){ const el = $('#polCard'); if (el) el.innerHTML = renderPolCard(); }
 
@@ -3862,7 +3862,7 @@ function ensureImages(c){
     const worker = async () => { while (i < jobs.length){ const j = jobs[i++]; try { await loadImg(...j); } catch(e){ failed++; } } };
     await Promise.all([worker(), worker(), worker(), worker()]);
     IMG_LOADING.delete(c.id);
-    if (curCaseId === c.id && ['case', 'mcase', 'doc', 'review', 'compare', 'policy', 'progress'].includes(view) && !$('#modal:not(.hidden)')) render();
+    if (curCaseId === c.id && ['case', 'mcase', 'doc', 'review', 'compare', 'policy', 'progress', 'visits'].includes(view) && !$('#modal:not(.hidden)')) render();
     if (failed) console.warn('写真の読み込みに失敗:', failed);
   })();
   IMG_LOADING.set(c.id, p); return p;
@@ -3976,6 +3976,11 @@ function visitSummaryLines(c){
   return visitsOf(c).slice(0, 6).map(v => `${(v.date || '').replace(/-/g, '/')}：${[(v.kinds || []).join('・'), v.proc, v.wireU ? '上 ' + v.wireU : '', v.wireL ? '下 ' + v.wireL : '', v.elastic, v.next ? '次回 ' + v.next : ''].filter(Boolean).join(' ／ ')}`);
 }
 
+function renderVisitsView(){
+  const c = curCase();
+  return `<div class="row noprint caseHead" style="justify-content:space-between"><div class="row"><button onclick="setView('${MODE === 'pc' ? 'case' : 'mcase'}')">← 症例に戻る</button><span class="tag">${esc(c.caseId)}</span><b>${esc(c.name || '')}</b><span class="muted">通院記録</span></div></div>
+    <div class="card" id="visitCard">${renderVisits()}</div>`;
+}
 /* ================= 治療前後の説明資料（2つの時点の比較を患者さん向けに） ================= */
 function openProgress(){ setView('progress'); }
 function renderProgress(){
@@ -4094,7 +4099,8 @@ function renderCase(){
       <h2 style="margin:0 0 0 6px" id="caseTitle"></h2></div>
     <div class="row">
       <button onclick="openReview()">写真を見ながら所見を書く</button>
-      <button onclick="openPolicy()">治療方針（診断書）</button>
+      <button onclick="openPolicy()">治療方針</button>
+      <button onclick="setView('visits')">通院記録</button>
       <button class="primary" onclick="setView('doc')">説明資料を表示</button>
       <button class="danger" onclick="deleteCase()">削除</button>
     </div></div>
@@ -4146,8 +4152,6 @@ function renderCase(){
 
     <div class="card"><h3>治療方針の候補（エビデンス付き）</h3><div id="propBox"></div></div>
 
-    <div class="card" id="visitCard">${renderVisits()}</div>
-
     <div class="card"><h3>説明資料に載せる内容</h3>
       <div class="muted" style="margin-bottom:8px">ポリゴン図の解説（空欄の項目は資料に表示されません）</div>
       <div class="grid g2">${GROUPS.map((g, i) => fld('comments.' + i, CIRC[i] + ' ' + g, 'textarea', 'style="min-height:48px"')).join('')}</div>
@@ -4155,7 +4159,7 @@ function renderCase(){
       <div class="grid g2" style="margin-top:12px">
         ${fld('doc.state', '現在の状態', 'textarea')}${fld('doc.fee', '費用', 'textarea')}
       </div>
-      <div style="margin-top:12px"><label>治療方針・治療期間・使用する装置・注意点（治療方針（診断書）と共通）</label><div id="polCard">${renderPolCard()}</div></div>
+      <div style="margin-top:12px"><label>治療方針・治療期間・使用する装置・注意点（治療方針と共通）</label><div id="polCard">${renderPolCard()}</div></div>
     </div>
    </div>
    <div class="side"><div class="card"><h3>ポリゴン図</h3><div id="miniPoly"></div></div>
@@ -4523,7 +4527,7 @@ function renderDoc(){
       <button onclick="setView(MODE === 'pc' ? 'case' : 'mcase')">← 症例に戻る</button>
       <button class="primary" onclick="window.print()">印刷 / PDF保存</button>
       <span class="muted">印刷画面で「PDFに保存」を選ぶとPDFにできます。</span>
-      ${c.policy && MODE === 'pc' ? `<label class="row" style="gap:4px;margin-left:auto"><input type="checkbox" style="width:auto" ${d.withPolicy === false ? '' : 'checked'} onchange="setDocWithPolicy(this.checked)"> 治療方針（診断書）を最後のページに付ける</label>` : ''}</div>
+      ${c.policy && MODE === 'pc' ? `<label class="row" style="gap:4px;margin-left:auto"><input type="checkbox" style="width:auto" ${d.withPolicy === false ? '' : 'checked'} onchange="setDocWithPolicy(this.checked)"> 治療方針の用紙を最後のページに付ける</label>` : ''}</div>
     <div class="docwrap"><div class="doc" style="--cc:${esc(cc)}">
       <div class="dhead">${k.logo ? `<img src="${k.logo}" alt="">` : ''}<span class="cn">${esc(k.name || '')}</span></div>
       <div class="dtitle">矯正治療 検査結果と治療方針のご説明</div>
@@ -4575,7 +4579,7 @@ function buildSummary(c){
   L.push(IMG_GROUPS.map(g => `${g.t}: ${g.items.filter(([k]) => imgs[k]).map(([, n]) => n).join('・') || 'なし'}`).join(' ／ '));
   if ((c.memo || '').trim()){ L.push(''); L.push('■ 所見メモ'); L.push(c.memo.trim()); }
   const dxl = dxSummaryLines(c); if (dxl.length){ L.push(''); L.push('■ 診断のまとめ'); dxl.forEach(x => L.push(x)); }
-  const pl = policySummaryLines(c); if (pl.length){ L.push(''); L.push('■ 治療方針（診断書）'); pl.forEach(x => L.push(x)); }
+  const pl = policySummaryLines(c); if (pl.length){ L.push(''); L.push('■ 治療方針'); pl.forEach(x => L.push(x)); }
   const vl = visitSummaryLines(c); if (vl.length){ L.push(''); L.push('■ 通院記録（新しい順）'); vl.forEach(x => L.push(x)); }
   const inl = imageNotesLines(c); if (inl.length){ L.push(''); L.push('■ 画像ごとの所見'); inl.forEach(x => L.push(x)); }
   if ((c.scans || []).length){ L.push(''); L.push('■ 口腔内スキャン：' + c.scans.map(s => s.jaw).join('・') + ' 登録済み'); }
