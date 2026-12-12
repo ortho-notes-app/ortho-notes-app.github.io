@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- 通信できる相手を Google Drive だけに制限（送るのは暗号化済みデータのみ） -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://www.googleapis.com https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#14206e">
@@ -546,6 +546,37 @@ tr.click:hover td:last-child{box-shadow:inset -1px 1px 0 var(--hov),inset 0 -1px
 #modal.vis .veTop{flex-wrap:nowrap}
 #modal.vis #veHint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
 #modal.vis .vePanel{height:9.6rem;overflow:auto;box-sizing:border-box}
+/* 右下のAIボタン・パネル */
+#aiFab{position:fixed;right:22px;bottom:22px;z-index:15;height:48px;min-width:48px;padding:0 16px;border-radius:24px;border:none;background:linear-gradient(135deg,#1e2a78,#3b5bdb);color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;box-shadow:0 6px 20px rgba(20,30,90,.35);cursor:pointer}
+#aiFab:hover{filter:brightness(1.12);border:none}
+#aiFab.on{background:#111827}
+#aiFab .aiSpark{font-size:18px}
+#aiPanel{position:fixed;right:22px;bottom:80px;z-index:15;width:min(440px,calc(100vw - 24px));height:min(640px,calc(100vh - 110px));background:#fff;border:1px solid #dfe3ee;border-radius:14px;box-shadow:0 14px 40px rgba(20,30,90,.25);display:flex;flex-direction:column;overflow:hidden}
+.aiHead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #eef0f6}
+.aiHead b{color:#1e2a78;white-space:nowrap}
+.aiTabs{display:flex;gap:4px;flex:1}
+.aiTabs button{padding:3px 10px;font-size:12.5px;border-radius:14px}
+.aiTabs button.on{background:#1e2a78;color:#fff;border-color:#1e2a78}
+.aiX{border:none;background:none;font-size:20px;padding:0 6px;cursor:pointer}
+.aiBody{flex:1;overflow:auto;padding:12px;font-size:13.5px}
+.aiFoot{display:flex;gap:6px;padding:8px 10px 4px;border-top:1px solid #eef0f6}
+.aiFoot textarea{flex:1;min-height:40px;max-height:120px;resize:vertical;font-size:13.5px}
+.aiNote{font-size:10.5px;color:#8a90a2;padding:0 10px 8px}
+.aiMsg{margin:0 0 10px;padding:9px 11px;border-radius:12px;line-height:1.6;max-width:92%}
+.aiMsg.ai{background:#f4f6fb}
+.aiMsg.me{background:#1e2a78;color:#fff;margin-left:auto}
+.aiMsg.sys{background:#fff7e6;border:1px solid #fde3a7;font-size:12.5px}
+.aiMsg ul{margin:4px 0;padding-left:18px}
+.aiMsg .aiH{font-weight:700;margin-top:6px}
+.aiSugg{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.aiSugg button{font-size:12px;padding:3px 9px;border-radius:14px;background:#fff}
+.aiOps{display:flex;gap:6px;margin-top:6px}
+.aiOps button{font-size:11.5px;padding:1px 8px}
+.aiThink span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:#9aa3b8;animation:aiB 1s infinite}
+.aiThink span:nth-child(2){animation-delay:.15s}.aiThink span:nth-child(3){animation-delay:.3s}
+@keyframes aiB{0%,80%,100%{opacity:.3}40%{opacity:1}}
+@media print{#aiFab,#aiPanel{display:none!important}}
+@media (max-width:700px){#aiPanel{right:6px;left:6px;width:auto;bottom:76px;height:calc(100vh - 100px)}#aiFab{right:14px;bottom:14px}}
 </style>
 </head>
 <body>
@@ -1036,6 +1067,7 @@ function render(){
   // 同じ画面の描き直し（ボタンを押したときなど）はスクロール位置を保つ。画面が変わったときだけ一番上へ
   const key = view + ':' + (curCaseId || '');
   if (key !== lastRenderKey){ window.scrollTo(0, 0); lastRenderKey = key; } else window.scrollTo(0, keepY);
+  updateAiFab();
 }
 let lastRenderKey = '';
 function bioBanner(){
@@ -1173,7 +1205,6 @@ function renderMCase(){
     <div class="card"><h3>問題リスト</h3>${r.warns.map(w => `<div class="alert bad">⚠ ${esc(w.t)}</div>`).join('')}
       ${ps.length ? `<ul class="plist" style="padding-left:18px;margin:0">${ps.map(p => `<li><span class="${p.lv === 2 ? 'z2' : 'z1'}">${esc(p.t)}</span><br><span class="muted">${esc(p.src)}</span></li>`).join('')}</ul>` : '<p class="muted">該当なし</p>'}</div>
     <div class="card"><h3>ポリゴン図</h3>${polygonSVG(c, '値')}</div>
-    <div class="card"><details><summary><b style="color:var(--navy)">治療方針の候補（エビデンス付き）</b></summary><div style="margin-top:8px">${renderProposals(c)}</div></details></div>
     ${(c.memo || '').trim() ? `<div class="card"><h3>所見メモ</h3><p style="white-space:pre-wrap;margin:0">${esc(c.memo)}</p></div>` : ''}`;
 }
 
@@ -1198,6 +1229,7 @@ function renderSettings(){
       <p class="muted">変更は数秒後に自動保存されます。1日1回、「${FOLDER_NAME}/backup」に過去14日分のコピーを残します。接続が切れている間の変更は、このPCに一時保存され、再接続したときに保存されます。</p>
       <div class="row"><button onclick="scanInbox(true)">iPhoneから届いた写真を確認</button><button onclick="if(confirm('ロックして、別のGoogleアカウントでログインし直しますか？')){switchGoogle();lockApp()}">別のGoogleアカウントにする</button></div></div>
     ${renderAutoLockCard()}
+    ${renderAiKeyCard()}
     ${renderSettingsBase()}`;
 }
 async function changePw(){
@@ -4236,6 +4268,117 @@ function renderProgress(){
     </div></div>`;
 }
 
+/* ================= 右下のAIボタン：治療方針の候補 ＋ 質問チャット =================
+   ・送るのは匿名化サマリー（buildSummary）と質問文だけ。送る直前に gateCheck で個人情報を止める。
+   ・会話はこの画面を開いている間だけ（保存しない）。
+   ・回答には Claude API（自分のAPIキー）を使う。キーは設定に入れ、他のデータと一緒に暗号化して保存。 */
+const AI = {open:false, chats:{}, busy:false, tab:'prop'};
+const AI_MODEL_DEFAULT = 'claude-sonnet-5-5';
+function aiChat(){ const id = curCaseId || '_'; return AI.chats[id] = AI.chats[id] || []; }
+function aiVisible(){ return !!(db && curCaseId && ['case', 'mcase', 'policy', 'doc', 'visits', 'compare', 'review'].includes(view)); }
+function updateAiFab(){
+  let fab = $('#aiFab'), pan = $('#aiPanel');
+  if (!fab){
+    fab = document.createElement('button'); fab.id = 'aiFab'; fab.title = '治療方針の候補・AIに質問'; fab.innerHTML = '<span class="aiSpark">✦</span><span class="aiFabT">AI</span>';
+    fab.onclick = () => { AI.open = !AI.open; updateAiFab(); if (AI.open) setTimeout(() => { const t = $('#aiIn'); if (t && MODE === 'pc') t.focus(); }, 50); };
+    document.body.appendChild(fab);
+    pan = document.createElement('div'); pan.id = 'aiPanel'; document.body.appendChild(pan);
+  }
+  const vis = aiVisible(); fab.style.display = vis ? '' : 'none';
+  if (!vis) AI.open = false;
+  fab.classList.toggle('on', AI.open);
+  pan.style.display = AI.open ? '' : 'none';
+  if (AI.open) aiRender();
+}
+function aiRender(){
+  const pan = $('#aiPanel'), c = curCase(); if (!pan || !c) return;
+  const keep = $('#aiIn') ? $('#aiIn').value : '';
+  pan.innerHTML = `<div class="aiHead"><b>✦ Ortho Notes AI</b><span class="aiTabs"><button class="${AI.tab === 'chat' ? 'on' : ''}" onclick="AI.tab='chat';aiRender()">質問する</button><button class="${AI.tab === 'prop' ? 'on' : ''}" onclick="AI.tab='prop';aiRender()">治療方針の候補</button></span>
+      <button class="aiX" title="閉じる" onclick="AI.open=false;updateAiFab()">×</button></div>
+    <div class="aiBody" id="aiBody">${AI.tab === 'prop' ? `<div id="propBox">${renderProposals(c)}</div>` : aiChatHtml()}</div>
+    ${AI.tab === 'chat' ? `<div class="aiFoot"><textarea id="aiIn" rows="2" placeholder="この症例について質問（Enterで送信、Shift+Enterで改行）" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();aiSend()}"></textarea>
+      <button class="primary" id="aiSendB" onclick="aiSend()" ${AI.busy ? 'disabled' : ''}>送信</button></div>
+      <div class="aiNote">送るのは匿名化した症例サマリーと質問文だけです（個人情報は自動チェック）。最終判断は担当医が行ってください。</div>` : ''}`;
+  const t = $('#aiIn'); if (t) t.value = keep;
+  const b = $('#aiBody'); if (b && AI.tab === 'chat') b.scrollTop = b.scrollHeight;
+}
+function aiChatHtml(){
+  const ch = aiChat(), key = (db.settings.claudeKey || '').trim();
+  let h = '';
+  if (!ch.length){
+    h += `<div class="aiMsg ai"><div>この症例について何でも聞いてください。例えば：</div>
+      <div class="aiSugg">${['この症例は抜歯と非抜歯どちらが妥当？根拠も', '固定源はどう考える？', '第1案のリスクと患者さんへの説明のポイント', '治療期間の目安は？'].map(q => `<button onclick="aiAsk(this.textContent)">${esc(q)}</button>`).join('')}</div>
+      <div style="margin-top:6px"><a href="#" onclick="AI.tab='prop';aiRender();return false">治療方針の候補（エビデンス付き）を見る</a></div></div>`;
+    if (!key) h += `<div class="aiMsg sys">回答にはClaudeのAPIキーが必要です。<a href="#" onclick="AI.open=false;updateAiFab();setView('settings');setTimeout(()=>{const e=document.getElementById('aiKeyCard');if(e)e.scrollIntoView({block:'center'})},100);return false">設定でAPIキーを入れる</a>か、キーなしで <a href="#" onclick="openConsult();return false">Claudeに相談する文面をコピー</a> して、チャットに貼り付けて使えます。</div>`;
+  }
+  ch.forEach((m, i) => { h += `<div class="aiMsg ${m.role === 'user' ? 'me' : m.err ? 'sys' : 'ai'}">${m.role === 'user' ? esc(m.text).replace(/\n/g, '<br>') : aiMd(m.text)}
+    ${m.role === 'assistant' && !m.err && MODE === 'pc' ? `<div class="aiOps"><button onclick="aiCopy(${i},this)">コピー</button><button onclick="aiAdopt(${i},this)">治療方針に追記</button></div>` : ''}</div>`; });
+  if (AI.busy) h += `<div class="aiMsg ai aiThink"><span></span><span></span><span></span></div>`;
+  if (ch.length) h += `<div style="text-align:right"><button class="mini" onclick="AI.chats[curCaseId||'_']=[];aiRender()">会話をクリア</button></div>`;
+  return h;
+}
+/* かんたんなMarkdown表示（太字・見出し・箇条書き・リンク） */
+function aiMd(t){
+  const lines = esc(t).split('\n'); let h = '', inList = false;
+  for (let ln of lines){
+    ln = ln.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+    const li = ln.match(/^\s*(?:[-*・]|\d+[.)])\s+(.*)/);
+    if (li){ if (!inList){ h += '<ul>'; inList = true; } h += `<li>${li[1]}</li>`; continue; }
+    if (inList){ h += '</ul>'; inList = false; }
+    const hd = ln.match(/^#{1,4}\s+(.*)/);
+    h += hd ? `<div class="aiH">${hd[1]}</div>` : ln.trim() ? `<div>${ln}</div>` : '<div style="height:6px"></div>';
+  }
+  return h + (inList ? '</ul>' : '');
+}
+function aiAsk(q){ const t = $('#aiIn'); if (t){ t.value = q; aiSend(); } }
+function aiCopy(i, btn){ const m = aiChat()[i]; navigator.clipboard.writeText(m.text).then(() => { btn.textContent = 'コピーしました'; }); }
+function aiAdopt(i, btn){
+  const c = curCase(), P = polEnsure(c), m = aiChat()[i];
+  P.plan = ((P.plan || '').trim() + '\n' + m.text.replace(/\*\*/g, '').trim()).trim();
+  markDirty(); if (typeof refreshPolCard === 'function') refreshPolCard(); btn.textContent = '追記しました'; btn.disabled = true;
+}
+function aiContext(c){
+  const {S} = buildProposals(c), P = synthesizePlan(c);
+  return buildSummary(c)
+    + '\n\n■ アプリが出した方針候補\n' + S.filter(s => s.key !== 'common').map(s => `【${s.title}】 ` + s.options.map(o => o.name).join(' ／ ')).join('\n')
+    + (P.plan1 && P.plan1.length ? `\n第1案${P.label1 ? '（' + P.label1 + '）' : ''}：` + P.plan1.map(s => s.t).join(' → ') : '')
+    + (P.plan2 ? `\n第2案（${P.label2}）：` + P.plan2.map(s => s.t).join(' → ') : '')
+    + ((db.settings.tendency || '').trim() ? '\n\n■ 担当医の治療傾向\n' + db.settings.tendency.trim() : '');
+}
+const AI_SYSTEM = `あなたは歯科矯正の専門医の相談相手です。相手は矯正歯科の医師で、下の「症例サマリー」は匿名化された1症例の情報です。
+・日本語で、簡潔に、臨床で使える形で答えてください。
+・できるだけ系統的レビュー・RCT・ガイドラインなどのエビデンスに基づき、根拠にした論文やガイドラインは著者・年・誌名で示してください。確かでない文献を作らないでください。不確かな点ははっきり不確かと書いてください。
+・サマリーにない情報は推測で埋めず、必要なら追加で確認すべき検査・所見を挙げてください。
+・最終的な診断と方針は担当医が判断する前提で答えてください。`;
+async function aiSend(){
+  const t = $('#aiIn'), q = (t ? t.value : '').trim(), c = curCase(); if (!q || AI.busy || !c) return;
+  const key = (db.settings.claudeKey || '').trim(), ch = aiChat();
+  const ctx = aiContext(c);
+  const bad = gateCheck(q + '\n' + ctx + '\n' + ch.map(m => m.text).join('\n'), c);
+  if (bad.length){ alert('個人を特定できる情報が含まれているため送信を止めました：' + bad.join('、') + '\n名前などを消してからもう一度送ってください。'); return; }
+  ch.push({role:'user', text:q}); if (t) t.value = '';
+  if (!key){ ch.push({role:'assistant', err:true, text:'APIキーが未設定のため回答できません。設定の「AIに質問（Claude API）」でキーを入れてください。'}); aiRender(); return; }
+  AI.busy = true; aiRender();
+  try {
+    const msgs = ch.filter(m => !m.err).map(m => ({role:m.role, content:m.text}));
+    msgs[0] = {role:'user', content:'【症例サマリー】\n' + ctx + '\n\n【質問】\n' + msgs[0].content};
+    const r = await fetch('https://api.anthropic.com/v1/messages', {method:'POST', headers:{'content-type':'application/json', 'x-api-key':key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:(db.settings.claudeModel || '').trim() || AI_MODEL_DEFAULT, max_tokens:2000, system:AI_SYSTEM, messages:msgs})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(r.status === 401 ? 'APIキーが正しくないようです（設定で確認してください）' : r.status === 429 ? '混み合っているか、利用上限に達しています。少し待ってから送ってください' : (j.error && j.error.message) || ('エラー ' + r.status));
+    ch.push({role:'assistant', text:(j.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim() || '（回答が空でした）'});
+  } catch(e){ ch.push({role:'assistant', err:true, text:'回答を受け取れませんでした：' + (e.message === 'Failed to fetch' ? 'インターネットに接続できません' : e.message)}); }
+  AI.busy = false; if (AI.open) aiRender();
+}
+function renderAiKeyCard(){
+  const k = (db.settings.claudeKey || '').trim();
+  return `<div class="card" id="aiKeyCard"><h3>AIに質問（Claude API）</h3>
+    <div class="muted" style="margin-bottom:6px">症例画面の右下「✦ AI」で質問するときに使います。送るのは匿名化サマリーと質問文だけで、送る前に個人情報を自動でチェックします。APIは使った分だけの従量課金です（Anthropic Console でキーを作成）。キーは他のデータと一緒に暗号化して保存されます。</div>
+    <div class="grid g2"><div><label>APIキー</label><input type="password" autocomplete="off" data-p="settings.claudeKey" value="${esc(k)}" placeholder="sk-ant-..."></div>
+      <div><label>モデル（空欄なら ${AI_MODEL_DEFAULT}）</label><input data-p="settings.claudeModel" value="${esc(db.settings.claudeModel || '')}"></div></div>
+    <div class="muted" style="margin-top:4px">${k ? '設定済み' : '未設定'}</div></div>`;
+}
+
 const clinicOf = c => db.clinics.find(x => x.id === c.clinicId) || null;
 const curCase = () => db.cases.find(c => c.id === curCaseId);
 
@@ -4368,14 +4511,10 @@ function renderCase(){
 
     <div class="card"><h3>所見メモ（自由記載）</h3>${fld('memo', '', 'textarea', 'style="min-height:90px"')}</div>
 
-    <div class="card"><h3>治療方針の候補（エビデンス付き）</h3><div id="propBox"></div></div>
-
     <div class="card"><h3>説明資料に載せる内容</h3>
-      <div class="muted" style="margin-bottom:8px">ポリゴン図の解説（空欄の項目は資料に表示されません）</div>
-      <div class="grid g2">${GROUPS.map((g, i) => fld('comments.' + i, CIRC[i] + ' ' + g, 'textarea', 'style="min-height:48px"')).join('')}</div>
-      <div style="margin-top:14px"><label>診断のまとめ</label><div id="dxSumCard">${renderDxSum()}</div></div>
+      <div><label>診断のまとめ</label><div id="dxSumCard">${renderDxSum()}</div></div>
       <div class="grid g2" style="margin-top:12px">
-        ${fld('doc.state', '現在の状態', 'textarea')}${fld('doc.fee', '費用', 'textarea')}
+        ${fld('doc.fee', '費用', 'textarea')}
       </div>
       <div style="margin-top:12px"><label>治療方針・治療期間・使用する装置・注意点（治療方針と共通）</label><div id="polCard">${renderPolCard()}</div></div>
     </div>
@@ -4754,10 +4893,8 @@ function renderDoc(){
       <h4 class="${photoSec || xraySec || extraSec ? 'pb' : ''}">${polyNo}. 頭部X線規格写真（セファロ）分析</h4>
       <div class="note">赤い線があなたの計測値です。中央の縦線に近いほど標準的な値で、青い線の内側が標準的な範囲（±1SD）です。</div>
       ${polygonSVG(c, 'あなた')}
-      ${comments ? `<div style="margin-top:6px">${comments}</div>` : ''}
       ${(() => { let h = ''; for (const f of [docDxSec, docModelSec, docFaceSec]){ const s = f(c, n); if (s){ n++; h += s; } } return h ? `<div class="pgroup">${h}</div>` : ''; })()}
       ${(() => { let h = '';
-        if ((d.state || '').trim()) h += sec(`${n++}. 現在の状態`, d.state);
         if (!c.policy){ if ((d.plan || '').trim()) h += sec(`${n++}. 治療方針`, d.plan); if ((d.period || '').trim()) h += sec(`${n++}. 治療期間・通院`, d.period); }
         else { const r = docPolicySec(c, n); n = r.n; h += r.html; }
         if ((d.fee || '').trim()) h += sec(`${n++}. 費用`, d.fee);
