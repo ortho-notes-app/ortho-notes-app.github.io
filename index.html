@@ -536,7 +536,7 @@ tr.click:hover td:last-child{box-shadow:inset -1px 1px 0 var(--hov),inset 0 -1px
 .veBox{width:min(100%, calc(min(42vh,410px) * 2.079));margin:0 auto}
 #modal.vis #veSvg{max-height:none;width:100%;height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .veSeg{position:relative;height:27px;margin:2px 0}
-.veSg{position:absolute;top:0;display:flex;align-items:center;gap:3px;padding:0 3px;box-sizing:border-box}
+.veSg{position:absolute;top:0;display:flex;align-items:center;padding:0 2px;box-sizing:border-box}
 .veSg span{font-size:11px;font-weight:700;color:#64748b;white-space:nowrap}
 .veSg input{flex:1;min-width:0;padding:2px 5px;font-size:12px}
 .veTop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -4035,7 +4035,7 @@ function openVisit(id){
   d.teeth = d.teeth || {}; d.elastics = d.elastics || []; d.tads = d.tads || []; d.wsegU = d.wsegU || {}; d.wsegL = d.wsegL || {};
   VE = {id:v ? v.id : null, d, mode:'tooth', sel:[], pts:[], etype:'', esize:'', hist:[], gen:0};
   const pc = x => ((x - VB.x) / VB.w * 100).toFixed(2) + '%';
-  const segRow = j => `<div class="veSeg">${WSEG[j].map(([k, lab, x0, x1]) => `<div class="veSg" style="left:${pc(x0)};width:${pc(x1 - x0 + VB.x)}"><span>${lab}</span><input data-w="wseg${j}.${k}" list="wireList"></div>`).join('')}</div>`;
+  const segRow = j => `<div class="veSeg">${WSEG[j].map(([k, lab, x0, x1]) => `<div class="veSg" style="left:${pc(x0)};width:${pc(x1 - x0 + VB.x)}"><input data-w="wseg${j}.${k}" list="wireList" title="${lab}"></div>`).join('')}</div>`;
   $('#modalInner').innerHTML = `<div class="veGrid">
     <div class="veL">
       <div class="veTop"><div class="veModes"><button id="veM1" class="on" onclick="veMode('tooth')">歯の動き</button><button id="veM2" onclick="veMode('elastic')">顎間ゴム</button><button id="veM3" onclick="veMode('tad')">アンカースクリュー</button></div>
