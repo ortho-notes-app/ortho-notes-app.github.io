@@ -531,6 +531,16 @@ tr.click:hover td:last-child{box-shadow:inset -1px 1px 0 var(--hov),inset 0 -1px
 .vePanel .clChip{padding:1px 9px;font-size:12px}
 .clChip.ev{border-style:dashed}.clChip.ev.on{border-style:solid}
 @media (max-width:900px){.veGrid{grid-template-columns:1fr}}
+
+/* 来院記録 v2：ワイヤー分節・TAD */
+.veBox{width:min(100%, calc(min(42vh,410px) * 2.079));margin:0 auto}
+#modal.vis #veSvg{max-height:none;width:100%;height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.veSeg{position:relative;height:27px;margin:2px 0}
+.veSg{position:absolute;top:0;display:flex;align-items:center;gap:3px;padding:0 3px;box-sizing:border-box}
+.veSg span{font-size:11px;font-weight:700;color:#64748b;white-space:nowrap}
+.veSg input{flex:1;min-width:0;padding:2px 5px;font-size:12px}
+.veTop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#veUndo{padding:3px 10px}
 </style>
 </head>
 <body>
@@ -3964,11 +3974,12 @@ const TOOTH_MOVES = ['近心移動', '遠心移動', '唇（頬）側移動', '�
 const TOOTH_EVENTS = ['ボンディング', 'リボンディング', 'ディボンディング', '抜歯', '欠損'];   // 歯の状態が変わるもの（次回以降のイラストにも反映）
 const ELASTIC_TYPES = ['Class II', 'Class III', '垂直', '交叉', 'ボックス', '三角', '正中'];
 function tGeo(id){ const J = TC[id[0]], i = J.ids.indexOf(id); return {x0:J.b[i], x1:J.b[i + 1], y0:J.y0, y1:J.y1, hook:J.hook, right:J.b[i] < 672}; }
-function hookXY(p){ const g = tGeo(p.t), mesialRight = g.right, f = (p.s === 'm') === mesialRight ? 0.75 : 0.25; return [g.x0 + (g.x1 - g.x0) * f, g.hook]; }
+function hookXY(p){ if (p.a) return tadXY(p.a); const g = tGeo(p.t), mesialRight = g.right, f = (p.s === 'm') === mesialRight ? 0.75 : 0.25; return [g.x0 + (g.x1 - g.x0) * f, g.hook]; }
 function tName(id){ return ({UR:'右上', UL:'左上', LR:'右下', LL:'左下'})[id.slice(0, 2)] + id.slice(2) + '番'; }
 function tPal(id){ const n = id.slice(2); return palText(({UR:n + '┘', UL:'└' + n, LR:n + '┐', LL:'┌' + n})[id.slice(0, 2)]); }
-function elDesc(e, html){ const pt = p => (html ? tPal(p.t) : tName(p.t)) + (p.s === 'm' ? '近心' : '遠心'); return `${e.pts.map(pt).join(' → ')}${e.type || e.size ? `（${[e.type, e.size].filter(Boolean).join(' ')}）` : ''}`; }
+function elDesc(e, html){ const pt = p => p.a ? 'TAD（' + tadName(p.a) + '）' : (html ? tPal(p.t) : tName(p.t)) + (p.s === 'm' ? '近心' : '遠心'); return `${e.pts.map(pt).join(' → ')}${e.type || e.size ? `（${[e.type, e.size].filter(Boolean).join(' ')}）` : ''}`; }
 /* 同じ記録の歯をまとめる（例：7-7 ボンディング → 十字の歯式1つ） */
+function selPlain(sel){ return ['UR', 'UL', 'LR', 'LL'].filter(q => sel[q].length).map(q => ({UR:'右上', UL:'左上', LR:'右下', LL:'左下'})[q] + sel[q].map(Number).sort((a, b) => q[1] === 'R' ? b - a : a - b).join('')).join('・'); }
 function toothGroups(v){
   const G = new Map();
   for (const [id, t] of Object.entries(v.teeth || {})){ const text = [(t.moves || []).join('・'), t.note].filter(Boolean).join('　'); if (!text) continue;
@@ -3983,10 +3994,10 @@ function renderVisits(){
   const moves = v => toothGroups(v).map(g => `<div>${palText(g.pal)} ${esc(g.text)}</div>`).join('');
   return `<h3 class="hbtn">通院記録${!ro ? '<button onclick="openVisit()">＋ 来院を記録</button>' : ''}</h3>
     ${V.length ? `<div class="vSum"><span>来院 <b>${V.length}</b> 回</span>${months != null ? `<span>記録の期間 <b>${months}</b> か月</span>` : ''}${last ? `<span>前回 <b>${esc(last.date.replace(/-/g, '/'))}</b></span>` : ''}${V[0] && V[0].nextDate ? `<span>次回予約 <b>${esc(V[0].nextDate.replace(/-/g, '/'))}</b></span>` : ''}</div>
-    <div class="vWrap"><table class="vTab"><tr><th>日付</th><th>処置</th><th>ワイヤー</th><th>歯の動き</th><th>顎間ゴム</th><th>次回の予定</th>${ro ? '' : '<th></th>'}</tr>
+    <div class="vWrap"><table class="vTab"><tr><th>日付</th><th>処置</th><th>ワイヤー</th><th>歯の動き</th><th>顎間ゴム・TAD</th><th>次回の予定</th>${ro ? '' : '<th></th>'}</tr>
     ${V.map(v => `<tr><td class="nw">${esc((v.date || '').replace(/-/g, '/'))}</td><td>${(v.kinds || []).map(k => `<span class="vK">${esc(k)}</span>`).join('')}${v.proc ? `<div>${esc(v.proc)}</div>` : ''}${v.memo ? `<div class="muted">${esc(v.memo)}</div>` : ''}</td>
-      <td class="nw">${v.wireU ? `上 ${esc(v.wireU)}` : ''}${v.wireU && v.wireL ? '<br>' : ''}${v.wireL ? `下 ${esc(v.wireL)}` : ''}</td>
-      <td>${moves(v)}</td><td>${(v.elastics || []).map(e => `<div>${elDesc(e, true)}</div>`).join('')}${v.elastic ? `<div>${esc(v.elastic)}</div>` : ''}</td>
+      <td>${['U', 'L'].map(j => wireText(v, j)).filter(Boolean).map(esc).join('<br>')}</td>
+      <td>${moves(v)}</td><td>${(v.elastics || []).map(e => `<div>${elDesc(e, true)}</div>`).join('')}${v.elastic ? `<div>${esc(v.elastic)}</div>` : ''}${(v.tads || []).map(t => `<div style="color:#047857">${esc(tadDesc(t))}</div>`).join('')}</td>
       <td>${esc(v.next || '')}${v.nextDate ? `<div class="muted">予約 ${esc(v.nextDate.replace(/-/g, '/'))}</div>` : ''}</td>
       ${ro ? '' : `<td class="nw"><button onclick="openVisit('${v.id}')">編集</button></td>`}</tr>`).join('')}</table></div>` : '<p class="muted">まだ記録はありません。</p>'}`;
 }
@@ -4007,26 +4018,41 @@ function applyEvents(st, teeth){
 function veStates(){ const c = curCase(), st = toothStates(c, VE.d.date, VE.id); const cur = JSON.parse(JSON.stringify(st)); applyEvents(cur, VE.d.teeth); return {before:st, now:cur}; }
 /* ---------- 記録の入力（歯のイラストつき） ---------- */
 let VE = null;
+const WSEG = {U:[['r', '8-3', 77, 541], ['a', '2-2', 541, 803], ['l', '3-8', 803, 1267]], L:[['r', '8-3', 79, 565], ['a', '2-2', 565, 779], ['l', '3-8', 779, 1265]]};
+const VB = {x:40, y:72, w:1264, h:608};
+/* アンカースクリュー（歯根の間）：key = 'U:5' → 上顎の b[5]（ids[4] と ids[5] の間） */
+function tadXY(k){ const J = TC[k[0]], i = +k.slice(2); return [J.b[i], k[0] === 'U' ? J.y0 + 62 : J.y1 - 62]; }
+function tadName(k){ const J = TC[k[0]], i = +k.slice(2), a = J.ids[i - 1], b = J.ids[i];
+  const n1 = Math.min(+a.slice(2), +b.slice(2)), n2 = Math.max(+a.slice(2), +b.slice(2));
+  return a.slice(0, 2) === b.slice(0, 2) ? tName(a).replace(/\d+番$/, '') + n1 + '-' + n2 + '番間' : (k[0] === 'U' ? '上顎' : '下顎') + '正中（1-1番間）'; }
+function tadDesc(t){ return 'TAD ' + tadName(t.k) + (t.note ? ' ' + t.note : ''); }
+function wireText(v, j){ const m = v['wire' + j], g = v['wseg' + j] || {}; const segs = WSEG[j].filter(x => (g[x[0]] || '').trim()).map(x => (x[0] === 'r' ? '右' : x[0] === 'l' ? '左' : '') + x[1] + ' ' + g[x[0]].trim());
+  if (!m && !segs.length) return ''; return (j === 'U' ? '上 ' : '下 ') + [m, ...segs].filter(Boolean).join('、'); }
 function openVisit(id){
   const c = curCase(); c.visits = c.visits || [];
-  const v = id ? c.visits.find(x => x.id === id) : null, prev = visitsOf(c)[0] || {};
-  const d = v ? JSON.parse(JSON.stringify(v)) : {date:today(), kinds:[], wireU:prev.wireU || '', wireL:prev.wireL || '', teeth:{}, elastics:JSON.parse(JSON.stringify(prev.elastics || []))};
-  d.teeth = d.teeth || {}; d.elastics = d.elastics || [];
-  VE = {id:v ? v.id : null, d, mode:'tooth', sel:[], pts:[], etype:'', esize:''};
+  const v = id ? c.visits.find(x => x.id === id) : null, prev = visitsOf(c)[0] || {}, cp = o => JSON.parse(JSON.stringify(o));
+  const d = v ? cp(v) : {date:today(), kinds:[], wireU:prev.wireU || '', wireL:prev.wireL || '', wsegU:cp(prev.wsegU || {}), wsegL:cp(prev.wsegL || {}), teeth:{}, elastics:cp(prev.elastics || []), tads:cp(prev.tads || [])};
+  d.teeth = d.teeth || {}; d.elastics = d.elastics || []; d.tads = d.tads || []; d.wsegU = d.wsegU || {}; d.wsegL = d.wsegL || {};
+  VE = {id:v ? v.id : null, d, mode:'tooth', sel:[], pts:[], etype:'', esize:'', hist:[], gen:0};
+  const pc = x => ((x - VB.x) / VB.w * 100).toFixed(2) + '%';
+  const segRow = j => `<div class="veSeg">${WSEG[j].map(([k, lab, x0, x1]) => `<div class="veSg" style="left:${pc(x0)};width:${pc(x1 - x0 + VB.x)}"><span>${lab}</span><input data-w="wseg${j}.${k}" list="wireList"></div>`).join('')}</div>`;
   $('#modalInner').innerHTML = `<div class="veGrid">
     <div class="veL">
-      <div class="veTop"><div class="veModes"><button id="veM1" class="on" onclick="veMode('tooth')">歯の動き</button><button id="veM2" onclick="veMode('elastic')">顎間ゴム</button></div><span class="muted" id="veHint"></span></div>
+      <div class="veTop"><div class="veModes"><button id="veM1" class="on" onclick="veMode('tooth')">歯の動き</button><button id="veM2" onclick="veMode('elastic')">顎間ゴム</button><button id="veM3" onclick="veMode('tad')">アンカースクリュー</button></div>
+        <button id="veUndo" onclick="veUndo()" disabled title="ひとつ前の状態に戻す">↶ 戻す</button><span class="muted" id="veHint"></span></div>
       <datalist id="wireList">${WIRE_SUGGEST.map(w => `<option value="${w}">`).join('')}</datalist>
-      <div class="veChart">
-        <div class="veWire"><label>上顎ワイヤー</label><input id="vWU" list="wireList" value="${esc(d.wireU || '')}"></div>
-        <div class="veSvgBox"><svg id="veSvg" viewBox="40 72 1264 608" xmlns="http://www.w3.org/2000/svg">
+      <div class="veChart"><div class="veBox">
+        <div class="veWire"><label>上顎ワイヤー</label><input data-w="wireU" list="wireList"></div>
+        ${segRow('U')}
+        <svg id="veSvg" viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" xmlns="http://www.w3.org/2000/svg">
           <defs><clipPath id="veClipB"></clipPath></defs>
           <image href="tooth-chart.png" x="0" y="0" width="${TC.W}" height="${TC.H}"/>
           <image href="tooth-chart-b.png" x="0" y="0" width="${TC.W}" height="${TC.H}" clip-path="url(#veClipB)"/>
           <rect x="540" y="30" width="264" height="72" fill="#fff"/><rect x="540" y="670" width="264" height="86" fill="#fff"/>
           <g id="veOv"></g></svg>
-          <div class="veWire veWL"><label>下顎ワイヤー</label><input id="vWL" list="wireList" value="${esc(d.wireL || '')}"></div></div>
-      </div>
+        ${segRow('L')}
+        <div class="veWire"><label>下顎ワイヤー</label><input data-w="wireL" list="wireList"></div>
+      </div></div>
       <div id="vePanel" class="vePanel"></div>
     </div>
     <div class="veR">
@@ -4037,88 +4063,130 @@ function openVisit(id){
       <label style="margin-top:6px">次回の予定</label><input id="vNext" value="${esc(d.next || '')}">
       <label style="margin-top:6px">次回の予約日</label><input type="date" id="vNextDate" value="${esc(d.nextDate || '')}">
       <label style="margin-top:6px">メモ</label><textarea id="vMemo" style="min-height:44px">${esc(d.memo || '')}</textarea>
-      <div class="muted" style="margin-top:4px;font-size:11.5px">${v ? '' : 'ワイヤーと顎間ゴムは前回の記録を引き継いでいます。'}</div>
+      <div class="muted" style="margin-top:4px;font-size:11.5px">${v ? '' : 'ワイヤー・顎間ゴム・アンカースクリューは前回の記録を引き継いでいます。'}</div>
       <div class="row" style="justify-content:space-between;margin-top:auto;padding-top:8px">${v ? `<button class="danger" onclick="delVisit('${v.id}')">削除</button>` : '<span></span>'}
         <span class="row"><button onclick="VE=null;$('#modal').classList.remove('wide','vis');closeModal()">キャンセル</button><button class="primary" onclick="saveVisit()">保存</button></span></div>
     </div></div>`;
   $('#modal').classList.remove('hidden'); $('#modal').classList.add('wide', 'vis');
-  $('#veSvg').addEventListener('click', veClick);
-  veDraw();
+  document.querySelectorAll('#modalInner [data-w]').forEach(inp => { inp.addEventListener('focus', vePush); inp.addEventListener('input', () => veSetW(inp.dataset.w, inp.value)); });
+  const sv = $('#veSvg'); sv.addEventListener('pointerdown', vePD); sv.addEventListener('pointermove', vePM); sv.addEventListener('pointerup', vePU); sv.addEventListener('pointercancel', vePU);
+  sv.addEventListener('contextmenu', e => e.preventDefault());
+  veSyncInputs(); veDraw();
 }
-function veMode(m){ VE.mode = m; VE.pts = []; $('#veM1').classList.toggle('on', m === 'tooth'); $('#veM2').classList.toggle('on', m === 'elastic'); veDraw(); }
+/* ---- ワイヤー入力 ---- */
+function veSetW(k, val){ const [a, b] = k.split('.'); if (b) VE.d[a][b] = val; else VE.d[a] = val; }
+function veGetW(k){ const [a, b] = k.split('.'); return (b ? (VE.d[a] || {})[b] : VE.d[a]) || ''; }
+function veSyncInputs(){ document.querySelectorAll('#modalInner [data-w]').forEach(inp => { inp.value = veGetW(inp.dataset.w); }); }
+/* ---- ひとつ前に戻す ---- */
+function vePush(){ const s = JSON.stringify(VE.d); if (VE.hist[VE.hist.length - 1] !== s) VE.hist.push(s); if (VE.hist.length > 80) VE.hist.shift(); const u = $('#veUndo'); if (u) u.disabled = false; }
+function veUndo(){ if (!VE.hist.length) return; const date = VE.d.date; VE.d = JSON.parse(VE.hist.pop()); VE.d.date = date; VE.pts = []; veSyncInputs(); veDraw(); }
+function veMode(m){ VE.mode = m; VE.pts = []; VE.sel = []; ['tooth', 'elastic', 'tad'].forEach((k, i) => $('#veM' + (i + 1)).classList.toggle('on', m === k)); veDraw(); }
+function veXY(e){ const sv = $('#veSvg'), pt = sv.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(sv.getScreenCTM().inverse()); return [q.x, q.y]; }
 function veHit(e){
-  const sv = $('#veSvg'), pt = sv.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(sv.getScreenCTM().inverse()), x = q.x, y = q.y;
+  const [x, y] = veXY(e);
   for (const J of [TC.U, TC.L]){ if (y < J.y0 - 10 || y > J.y1 + 10) continue;
     for (let i = 0; i < J.ids.length; i++) if (x >= J.b[i] && x < J.b[i + 1]){ const id = J.ids[i], g = tGeo(id), leftHalf = x < (g.x0 + g.x1) / 2; return {t:id, s:(leftHalf ? !g.right : g.right) ? 'm' : 'd'}; } }
   return null;
 }
-function veClick(e){
-  const h = veHit(e); if (!h) return;
-  if (VE.mode === 'tooth'){ const i = VE.sel.indexOf(h.t); if (i >= 0) VE.sel.splice(i, 1); else VE.sel.push(h.t); }   // 押すごとに選択／解除（複数可）
-  else { const last = VE.pts[VE.pts.length - 1]; if (last && last.t === h.t && last.s === h.s) VE.pts.pop(); else VE.pts.push(h); }
-  veDraw();
+function veHitTad(e, existingOnly){
+  const [x, y] = veXY(e);
+  if (existingOnly){ let best = null, bd = 34; VE.d.tads.forEach(t => { const [tx, ty] = tadXY(t.k), dd = Math.hypot(tx - x, ty - y); if (dd < bd){ bd = dd; best = t.k; } }); return best; }
+  for (const j of ['U', 'L']){ const J = TC[j], mid = (J.y0 + J.y1) / 2; if (j === 'U' ? (y < J.y0 - 25 || y > mid) : (y < mid || y > J.y1 + 25)) continue;
+    let bi = -1, bd = 32; for (let i = 1; i < J.b.length - 1; i++){ const dd = Math.abs(J.b[i] - x); if (dd < bd){ bd = dd; bi = i; } } if (bi > 0) return j + ':' + bi; }
+  return null;
 }
+/* ---- 押す・長押し・なぞる ---- */
+let VP = null;
+function vePD(e){
+  if (e.button > 0) return; const sv = $('#veSvg'); try { sv.setPointerCapture(e.pointerId); } catch (_){}
+  VP = {x:e.clientX, y:e.clientY, h:veHit(e), mode:null, timer:null};
+  if (VE.mode === 'tooth' && VP.h) VP.timer = setTimeout(() => { if (!VP || VP.mode) return; VP.mode = 'add'; const t = VP.h.t, i = VE.sel.indexOf(t); if (i >= 0) VE.sel.splice(i, 1); else VE.sel.push(t); VE.gen++; if (navigator.vibrate) navigator.vibrate(15); veDraw(); }, 450);
+}
+function vePM(e){
+  if (!VP || VE.mode !== 'tooth') return;
+  if (!VP.mode && Math.hypot(e.clientX - VP.x, e.clientY - VP.y) > 10){ clearTimeout(VP.timer); VP.mode = 'drag'; VE.sel = VP.h ? [VP.h.t] : []; VE.gen++; }
+  if (VP.mode){ const h = veHit(e); if (h && !VE.sel.includes(h.t)){ VE.sel.push(h.t); VE.gen++; veDraw(); } else if (VP.mode === 'drag') veDraw(); }
+}
+function vePU(e){
+  if (!VP) return; clearTimeout(VP.timer); const P = VP; VP = null; if (e.type === 'pointercancel' || P.mode) return;
+  if (VE.mode === 'tooth'){ if (!P.h) return; const t = P.h.t; VE.sel = (VE.sel.length === 1 && VE.sel[0] === t) ? [] : [t]; VE.gen++; veDraw(); return; }
+  if (VE.mode === 'elastic'){ const ta = veHitTad(e, true); const h = ta ? {a:ta} : veHit(e); if (!h) return;
+    const last = VE.pts[VE.pts.length - 1]; if (last && (h.a ? last.a === h.a : last.t === h.t && last.s === h.s)) VE.pts.pop(); else VE.pts.push(h); veDraw(); return; }
+  if (VE.mode === 'tad'){ const k = veHitTad(e, true) || veHitTad(e, false); if (!k) return; vePush();
+    const i = VE.d.tads.findIndex(t => t.k === k); if (i >= 0){ VE.d.tads.splice(i, 1); VE.d.elastics = VE.d.elastics.filter(el => !el.pts.some(p => p.a === k)); } else VE.d.tads.push({k, note:''}); veDraw(); }
+}
+/* 入力が終わったら選択を自動で外す */
+function veAutoClear(ms){ clearTimeout(window._veAC); const g = VE.gen; window._veAC = setTimeout(() => { if (VE && VE.gen === g && VE.sel.length && !(document.activeElement && document.activeElement.id === 'veNote')){ VE.sel = []; VE.gen++; veDraw(); } }, ms); }
 function veDraw(){
   const d = VE.d, S = veStates().now; let g = '';
-  // ボンディング中の歯はブラケット付きのイラストに
   $('#veClipB').innerHTML = Object.keys(S).filter(id => S[id].bonded && !S[id].gone).map(id => { const G = tGeo(id); return `<rect x="${G.x0}" y="${G.y0 - 6}" width="${G.x1 - G.x0}" height="${G.y1 - G.y0 + 12}"/>`; }).join('');
-  // 抜歯済み・欠損
-  for (const id in S){ if (!S[id].gone) continue; const G = tGeo(id);
-    g += `<rect x="${G.x0 + 1}" y="${G.y0 - 6}" width="${G.x1 - G.x0 - 2}" height="${G.y1 - G.y0 + 12}" fill="rgba(255,255,255,.85)"/>
-      <line x1="${G.x0 + 14}" y1="${G.y0 + 20}" x2="${G.x1 - 14}" y2="${G.y1 - 20}" stroke="#9ca3af" stroke-width="5"/><line x1="${G.x1 - 14}" y1="${G.y0 + 20}" x2="${G.x0 + 14}" y2="${G.y1 - 20}" stroke="#9ca3af" stroke-width="5"/>
-      <text x="${(G.x0 + G.x1) / 2}" y="${(G.y0 + G.y1) / 2 + 8}" text-anchor="middle" font-size="24" font-weight="700" fill="#6b7280" stroke="#fff" stroke-width="5" paint-order="stroke">${S[id].gone}</text>`; }
-  // 今回記録した歯
+  // 抜歯済み・欠損：イラストを消す
+  for (const id in S){ if (!S[id].gone) continue; const G = tGeo(id), up = id[0] === 'U';
+    g += `<rect x="${G.x0 + 1}" y="${up ? G.y0 - 40 : G.y0 - 12}" width="${G.x1 - G.x0 - 2}" height="${G.y1 - G.y0 + 52}" fill="#fff"/>
+      <text x="${(G.x0 + G.x1) / 2}" y="${(G.y0 + G.y1) / 2 + 8}" text-anchor="middle" font-size="22" fill="#b6bcc6">${S[id].gone}</text>`; }
   for (const id in d.teeth){ const t = d.teeth[id]; const mv = (t.moves || []).filter(m => TOOTH_MOVES.includes(m)); if (!mv.length && !t.note) continue; const G = tGeo(id);
     g += `<rect x="${G.x0 + 3}" y="${G.y0}" width="${G.x1 - G.x0 - 6}" height="${G.y1 - G.y0}" rx="14" fill="rgba(47,123,255,.15)" stroke="rgba(47,123,255,.6)" stroke-width="3"/>`;
     const lab = mv[0] || t.note || ''; const ly = id[0] === 'U' ? G.y0 - 6 : G.y1 + 18;
     g += `<text x="${(G.x0 + G.x1) / 2}" y="${ly}" text-anchor="middle" font-size="22" font-weight="700" fill="#2f5bd3">${esc(lab.slice(0, 4))}${mv.length > 1 || lab.length > 4 ? '…' : ''}</text>`; }
+  if (VE.mode === 'tad') for (const j of ['U', 'L']){ const J = TC[j]; for (let i = 1; i < J.b.length - 1; i++){ const k = j + ':' + i; if (d.tads.some(t => t.k === k)) continue; const [x, y] = tadXY(k); g += `<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#10b981" stroke-width="3" stroke-dasharray="5 4"/>`; } }
   const elLine = (pts, col, dash) => { if (!pts.length) return ''; const P = pts.map(hookXY); let s = '';
     if (P.length > 1) s += `<polyline points="${P.map(p => p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="7" stroke-linejoin="round" ${dash ? 'stroke-dasharray="16 10"' : ''}/>`;
-    P.forEach(p => { s += `<circle cx="${p[0]}" cy="${p[1]}" r="11" fill="${col}" stroke="#fff" stroke-width="3"/>`; }); return s; };
+    P.forEach((p, i) => { s += pts[i].a ? `<circle cx="${p[0]}" cy="${p[1]}" r="23" fill="none" stroke="${col}" stroke-width="5"/>` : `<circle cx="${p[0]}" cy="${p[1]}" r="11" fill="${col}" stroke="#fff" stroke-width="3"/>`; }); return s; };
   d.elastics.forEach(e => { g += elLine(e.pts, '#e11d48'); });
   if (VE.mode === 'elastic') g += elLine(VE.pts, '#f59e0b', true);
+  // アンカースクリュー
+  d.tads.forEach(t => { const [x, y] = tadXY(t.k);
+    g += `<g><circle cx="${x}" cy="${y}" r="17" fill="#10b981" stroke="#fff" stroke-width="4"/><line x1="${x - 8}" y1="${y}" x2="${x + 8}" y2="${y}" stroke="#fff" stroke-width="4"/><line x1="${x}" y1="${y - 8}" x2="${x}" y2="${y + 8}" stroke="#fff" stroke-width="4"/></g>`; });
   if (VE.mode === 'tooth') VE.sel.forEach(id => { const G = tGeo(id); g += `<rect x="${G.x0 + 2}" y="${G.y0 - 4}" width="${G.x1 - G.x0 - 4}" height="${G.y1 - G.y0 + 8}" rx="16" fill="none" stroke="#2f7bff" stroke-width="8"/>`; });
   $('#veOv').innerHTML = g;
+  const u = $('#veUndo'); if (u) u.disabled = !VE.hist.length;
   const P = $('#vePanel');
   if (VE.mode === 'tooth'){
-    $('#veHint').textContent = '歯を押して選択（複数可・もう一度押すと解除）';
-    if (!VE.sel.length){ P.innerHTML = `<div class="muted">歯を押してください。抜歯・欠損・ボンディングは、次回以降のイラストにも反映されます。</div>`; return; }
+    $('#veHint').textContent = '押す：1本選択　長押し・なぞる：複数選択';
+    if (!VE.sel.length){ P.innerHTML = `<div class="muted">歯を押してください（長押しで追加、なぞるとまとめて選択）。入力が終わると選択は自動で外れます。抜歯・欠損・ボンディングは次回以降にも反映されます。</div>`; return; }
     const all = m => VE.sel.every(id => ((d.teeth[id] || {}).moves || []).includes(m));
     const notes = [...new Set(VE.sel.map(id => (d.teeth[id] || {}).note || ''))];
-    P.innerHTML = `<div class="row" style="justify-content:space-between"><b>${VE.sel.map(tPal).join(' ')}</b><span class="row"><button onclick="VE.sel.forEach(id=>delete VE.d.teeth[id]);veDraw()">選んだ歯の記録を消す</button><button onclick="VE.sel=[];veDraw()">選択を解除</button></span></div>
+    P.innerHTML = `<div class="row" style="justify-content:space-between"><b>${VE.sel.map(tPal).join(' ')}</b><span class="row"><button onclick="vePush();VE.sel.forEach(id=>delete VE.d.teeth[id]);veDraw()">選んだ歯の記録を消す</button><button onclick="VE.sel=[];VE.gen++;veDraw()">選択を解除</button></span></div>
       <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:5px">${TOOTH_MOVES.map(m => `<button class="clChip ${all(m) ? 'on' : ''}" onclick="veMove('${m}')">${m}</button>`).join('')}</div>
       <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:4px"><span class="muted" style="font-size:11.5px">状態：</span>${TOOTH_EVENTS.map(m => `<button class="clChip ev ${all(m) ? 'on' : ''}" onclick="veMove('${m}')">${m}</button>`).join('')}</div>
-      <input id="veNote" style="margin-top:5px" placeholder="動き・処置を自由に記入（選んだ歯すべてに入ります）" value="${esc(notes.length === 1 ? notes[0] : '')}" oninput="veNote(this.value)">`;
-  } else {
-    $('#veHint').textContent = 'ゴムをかける位置（近心側・遠心側）を順に押す';
-    P.innerHTML = `<div><b>新しい顎間ゴム</b>：${VE.pts.length ? elDesc({pts:VE.pts}, true) : '<span class="muted">歯の近心側／遠心側を2か所以上押してください（同じ所をもう一度押すと取り消し）</span>'}</div>
+      <input id="veNote" style="margin-top:5px" placeholder="動き・処置を自由に記入（Enterで確定）" value="${esc(notes.length === 1 ? notes[0] : '')}" onfocus="vePush()" oninput="veNote(this.value)" onkeydown="if(event.key==='Enter'){this.blur();VE.sel=[];VE.gen++;veDraw()}" onblur="veAutoClear(1500)">`;
+  } else if (VE.mode === 'elastic'){
+    $('#veHint').textContent = 'ゴムをかける位置（近心側・遠心側・アンカースクリュー）を順に押す';
+    P.innerHTML = `<div><b>新しい顎間ゴム</b>：${VE.pts.length ? elDesc({pts:VE.pts}, true) : '<span class="muted">歯の近心側／遠心側、またはアンカースクリューを2か所以上押してください（同じ所をもう一度押すと取り消し）</span>'}</div>
       <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:5px">${ELASTIC_TYPES.map(t => `<button class="clChip ${VE.etype === t ? 'on' : ''}" onclick="VE.etype=VE.etype==='${t}'?'':'${t}';veDraw()">${t}</button>`).join('')}
         <input id="veSize" style="width:150px" placeholder="サイズ・強さ" value="${esc(VE.esize)}" oninput="VE.esize=this.value"><button class="primary" ${VE.pts.length < 2 ? 'disabled' : ''} onclick="veAddEl()">追加</button><button onclick="VE.pts=[];veDraw()">やり直す</button></div>
-      ${d.elastics.length ? `<div style="margin-top:6px">${d.elastics.map((e, i) => `<div class="row" style="gap:6px;margin-top:2px"><span style="color:#e11d48">●</span><span>${elDesc(e, true)}</span><button class="danger" style="padding:0 7px" onclick="VE.d.elastics.splice(${i},1);veDraw()">×</button></div>`).join('')}</div>` : ''}`;
+      ${d.elastics.length ? `<div style="margin-top:6px">${d.elastics.map((e, i) => `<div class="row" style="gap:6px;margin-top:2px"><span style="color:#e11d48">●</span><span>${elDesc(e, true)}</span><button class="danger" style="padding:0 7px" onclick="vePush();VE.d.elastics.splice(${i},1);veDraw()">×</button></div>`).join('')}</div>` : ''}`;
+  } else {
+    $('#veHint').textContent = '歯根の間を押してアンカースクリューを置く（もう一度押すと外す）';
+    P.innerHTML = d.tads.length ? d.tads.map((t, i) => `<div class="row" style="gap:6px;margin-top:2px"><span style="color:#10b981">●</span><span style="min-width:150px">${esc(tadName(t.k))}</span>
+        <input style="flex:1;padding:3px 6px" placeholder="種類・サイズ・メモ（例：1.6×8mm、頬側）" value="${esc(t.note || '')}" onfocus="vePush()" oninput="VE.d.tads[${i}].note=this.value">
+        <button class="danger" style="padding:0 7px" onclick="vePush();const k=VE.d.tads[${i}].k;VE.d.tads.splice(${i},1);VE.d.elastics=VE.d.elastics.filter(el=>!el.pts.some(p=>p.a===k));veDraw()">×</button></div>`).join('')
+      : `<div class="muted">点線の丸（歯根の間）を押すと、アンカースクリューを置けます。置いたスクリューは顎間ゴムのかける位置にも選べます。</div>`;
   }
 }
 function veMove(m){
+  vePush();
   const on = VE.sel.every(id => ((VE.d.teeth[id] || {}).moves || []).includes(m));
-  if (VE.mode === 'tooth') VE.sel.forEach(id => { const t = VE.d.teeth[id] = VE.d.teeth[id] || {moves:[], note:''}; t.moves = (t.moves || []).filter(x => x !== m);
+  VE.sel.forEach(id => { const t = VE.d.teeth[id] = VE.d.teeth[id] || {moves:[], note:''}; t.moves = (t.moves || []).filter(x => x !== m);
     if (!on){ if (m === '抜歯' || m === '欠損') t.moves = t.moves.filter(x => x !== '抜歯' && x !== '欠損'); if (m === 'ディボンディング') t.moves = t.moves.filter(x => x !== 'ボンディング' && x !== 'リボンディング'); if (m === 'ボンディング' || m === 'リボンディング') t.moves = t.moves.filter(x => x !== 'ディボンディング'); t.moves.push(m); } });
-  veDraw();
+  veDraw(); veAutoClear(1500);
 }
 function veNote(v){ VE.sel.forEach(id => { const t = VE.d.teeth[id] = VE.d.teeth[id] || {moves:[], note:''}; t.note = v; });
-  clearTimeout(window._veT); window._veT = setTimeout(() => { const a = document.activeElement; veDraw(); const n = $('#veNote'); if (n && a && a.id === 'veNote'){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 600); }
-function veAddEl(){ VE.d.elastics.push({pts:VE.pts.slice(), type:VE.etype, size:(VE.esize || '').trim()}); VE.pts = []; veDraw(); }
+  clearTimeout(window._veT); window._veT = setTimeout(() => { const a = document.activeElement; if (!(a && a.id === 'veNote')) return; const pos = a.selectionStart; veDraw(); const n = $('#veNote'); if (n){ n.focus(); n.setSelectionRange(pos, pos); } }, 600); }
+function veAddEl(){ vePush(); VE.d.elastics.push({pts:VE.pts.slice(), type:VE.etype, size:(VE.esize || '').trim()}); VE.pts = []; veDraw(); }
 function saveVisit(){
   const c = curCase(), d = VE.d, val = s => $(s).value.trim();
   for (const id in d.teeth){ const t = d.teeth[id]; if (!t || (!(t.moves || []).length && !(t.note || '').trim())) delete d.teeth[id]; }
-  Object.assign(d, {date:$('#vDate').value, nextDate:$('#vNextDate').value, kinds:[...document.querySelectorAll('#vKinds .clChip.on')].map(b => b.textContent), proc:val('#vProc'), wireU:val('#vWU'), wireL:val('#vWL'), next:val('#vNext'), memo:val('#vMemo')});
+  Object.assign(d, {date:$('#vDate').value, nextDate:$('#vNextDate').value, kinds:[...document.querySelectorAll('#vKinds .clChip.on')].map(b => b.textContent), proc:val('#vProc'), next:val('#vNext'), memo:val('#vMemo')});
   if (!d.date) return alert('日付を入れてください');
   if (VE.id){ const i = c.visits.findIndex(x => x.id === VE.id); c.visits[i] = {...d, id:VE.id}; } else c.visits.push({...d, id:uid()});
   c.updated = new Date().toISOString(); markDirty(); VE = null; $('#modal').classList.remove('wide', 'vis'); closeModal(); refreshVisits();
 }
 function delVisit(id){ if (!confirm('この来院記録を削除しますか？')) return; const c = curCase(); c.visits = c.visits.filter(x => x.id !== id); markDirty(); VE = null; $('#modal').classList.remove('wide', 'vis'); closeModal(); refreshVisits(); }
 function visitSummaryLines(c){
-  return visitsOf(c).slice(0, 6).map(v => `${(v.date || '').replace(/-/g, '/')}：${[(v.kinds || []).join('・'), v.proc, v.wireU ? '上 ' + v.wireU : '', v.wireL ? '下 ' + v.wireL : '',
-    toothGroups(v).map(g => g.pal + ' ' + g.text).join('、'),
-    (v.elastics || []).map(e => '顎間ゴム ' + elDesc(e, false)).join('、'), v.elastic, v.next ? '次回 ' + v.next : ''].filter(Boolean).join(' ／ ')}`);
+  return visitsOf(c).slice(0, 6).map(v => `${(v.date || '').replace(/-/g, '/')}：${[(v.kinds || []).join('・'), v.proc, wireText(v, 'U'), wireText(v, 'L'),
+    toothGroups(v).map(g => selPlain(g.sel) + ' ' + g.text).join('、'),
+    (v.elastics || []).map(e => '顎間ゴム ' + elDesc(e, false)).join('、'), v.elastic, (v.tads || []).map(tadDesc).join('、'), v.next ? '次回 ' + v.next : ''].filter(Boolean).join(' ／ ')}`);
 }
 
 function renderVisitsView(){
