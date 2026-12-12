@@ -4149,7 +4149,7 @@ function veDraw(){
     P.innerHTML = `<div class="row" style="justify-content:space-between"><b>${VE.sel.map(tPal).join(' ')}</b><span class="row"><button onclick="vePush();VE.sel.forEach(id=>delete VE.d.teeth[id]);veDraw()">選んだ歯の記録を消す</button><button onclick="VE.sel=[];VE.gen++;veDraw()">選択を解除</button></span></div>
       <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:5px">${TOOTH_MOVES.map(m => `<button class="clChip ${all(m) ? 'on' : ''}" onclick="veMove('${m}')">${m}</button>`).join('')}</div>
       <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:4px"><span class="muted" style="font-size:11.5px">状態：</span>${TOOTH_EVENTS.map(m => `<button class="clChip ev ${all(m) ? 'on' : ''}" onclick="veMove('${m}')">${m}</button>`).join('')}</div>
-      <input id="veNote" style="margin-top:5px" placeholder="動き・処置を自由に記入（Enterで確定）" value="${esc(notes.length === 1 ? notes[0] : '')}" onfocus="vePush()" oninput="veNote(this.value)" onkeydown="if(event.key==='Enter'){this.blur();VE.sel=[];VE.gen++;veDraw()}" onblur="veAutoClear(1500)">`;
+      <input id="veNote" style="margin-top:5px" placeholder="動き・処置を自由に記入（Enterで確定）" value="${esc(notes.length === 1 ? notes[0] : '')}" onfocus="vePush()" oninput="veNote(this.value)" onkeydown="if(event.key==='Enter'){this.blur();VE.sel=[];VE.gen++;veDraw()}" onblur="veAutoClear(1000)">`;
   } else if (VE.mode === 'elastic'){
     $('#veHint').textContent = 'ゴムをかける位置（近心側・遠心側・アンカースクリュー）を順に押す';
     P.innerHTML = `<div><b>新しい顎間ゴム</b>：${VE.pts.length ? elDesc({pts:VE.pts}, true) : '<span class="muted">歯の近心側／遠心側、またはアンカースクリューを2か所以上押してください（同じ所をもう一度押すと取り消し）</span>'}</div>
@@ -4169,7 +4169,7 @@ function veMove(m){
   const on = VE.sel.every(id => ((VE.d.teeth[id] || {}).moves || []).includes(m));
   VE.sel.forEach(id => { const t = VE.d.teeth[id] = VE.d.teeth[id] || {moves:[], note:''}; t.moves = (t.moves || []).filter(x => x !== m);
     if (!on){ if (m === '抜歯' || m === '欠損') t.moves = t.moves.filter(x => x !== '抜歯' && x !== '欠損'); if (m === 'ディボンディング') t.moves = t.moves.filter(x => x !== 'ボンディング' && x !== 'リボンディング'); if (m === 'ボンディング' || m === 'リボンディング') t.moves = t.moves.filter(x => x !== 'ディボンディング'); t.moves.push(m); } });
-  veDraw(); veAutoClear(1500);
+  veDraw(); veAutoClear(1000);
 }
 function veNote(v){ VE.sel.forEach(id => { const t = VE.d.teeth[id] = VE.d.teeth[id] || {moves:[], note:''}; t.note = v; });
   clearTimeout(window._veT); window._veT = setTimeout(() => { const a = document.activeElement; if (!(a && a.id === 'veNote')) return; const pos = a.selectionStart; veDraw(); const n = $('#veNote'); if (n){ n.focus(); n.setSelectionRange(pos, pos); } }, 600); }
