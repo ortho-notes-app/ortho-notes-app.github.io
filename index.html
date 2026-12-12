@@ -653,7 +653,10 @@ async function bioRegister(){
   if (ext.prf && ext.prf.enabled === false) throw new Error(BIO_UNSUPPORTED);
   const prfSalt = rand(32), credId = new Uint8Array(cred.rawId);
   const out = await prfOut(credId, prfSalt);
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch(e){}   // ブラウザが勝手に消さないように
   await idbSet('bio', {fileId:header.fileId, credId:b64(credId), prfSalt:b64(prfSalt), wrapped:await aesEnc(await hkdfKek(out), dekRaw)});
+  const chk = await idbGet('bio').catch(() => null);
+  if (!chk || chk.fileId !== header.fileId) throw new Error('このブラウザに登録情報を保存できませんでした（シークレットモードや、保存を残さない設定のブラウザでは使えません）');
 }
 async function bioUnlock(text){
   const bio = await idbGet('bio'), f = JSON.parse(text);
