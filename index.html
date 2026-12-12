@@ -541,6 +541,11 @@ tr.click:hover td:last-child{box-shadow:inset -1px 1px 0 var(--hov),inset 0 -1px
 .veSg input{flex:1;min-width:0;padding:2px 5px;font-size:12px}
 .veTop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #veUndo{padding:3px 10px}
+/* 来院記録：モード・選択で枠や図が動かないように */
+#modal.vis{align-items:flex-start;padding-top:2vh;box-sizing:border-box}
+#modal.vis .veTop{flex-wrap:nowrap}
+#modal.vis #veHint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+#modal.vis .vePanel{height:9.6rem;overflow:auto;box-sizing:border-box}
 </style>
 </head>
 <body>
