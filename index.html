@@ -478,6 +478,17 @@ ol.plan sup{color:var(--accent)}
 .cmpTab td.up,.cmpTab td.dn{color:#333;font-weight:700}
 .cmpBig{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cmpBig img{width:100%;max-height:75vh;object-fit:contain;background:#111;border-radius:6px}
 @media (max-width:900px){.cmpCeph{grid-template-columns:1fr}.cmpRow{grid-template-columns:1fr}}
+
+/* 操作できる所：カーソルを合わせると枠が薄い水色に */
+:root{--hov:#7cc8f2}
+button:not(:disabled):hover,select:hover,textarea:hover,
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not(:disabled):hover{border-color:var(--hov)!important;box-shadow:0 0 0 1px var(--hov)}
+input[type=checkbox]:hover,input[type=radio]:hover{outline:2px solid var(--hov);outline-offset:1px}
+tr.click:hover td{box-shadow:inset 0 1px 0 var(--hov),inset 0 -1px 0 var(--hov)}
+tr.click:hover td:first-child{box-shadow:inset 1px 1px 0 var(--hov),inset 0 -1px 0 var(--hov)}
+tr.click:hover td:last-child{box-shadow:inset -1px 1px 0 var(--hov),inset 0 -1px 0 var(--hov)}
+.slot:hover,.mslot .pic:hover,.rvT:hover,.stg:hover,.extRow:hover,.mitem:hover,.mrow:hover,.cmpPair img:hover,.bulk:hover{border-color:var(--hov)!important;box-shadow:0 0 0 1px var(--hov)}
+.tabs button:hover,#tabs button:hover,nav button:hover{box-shadow:none}
 </style>
 </head>
 <body>
@@ -3617,16 +3628,15 @@ function caseSorter(a, b){
 }
 function clSet(f){ f(); render(); }
 function renderCaseFilters(){
-  const nDx = Object.values(CL.dx).filter(Boolean).length;
+  const nDx = Object.values(CL.dx).filter(Boolean).length, n = nDx + (CL.st ? 1 : 0) + (CL.sort !== 'updated' ? 1 : 0);
   return `<div class="clBar">
-    <div class="row" style="gap:4px;flex-wrap:wrap"><span class="clLab">ステータス</span>
-      ${[''].concat(CASE_STATUS).map(s => `<button class="clChip ${CL.st === s ? 'on' : ''}" onclick="clSet(()=>CL.st='${s}')">${s || 'すべて'}</button>`).join('')}
-      <span class="clLab" style="margin-left:12px">並べ替え</span>
-      <select style="width:auto" onchange="clSet(()=>CL.sort=this.value)">
-        ${[['updated', '更新が新しい順'], ['status', 'ステータス順'], ['id', 'ID順'], ['age', '年齢順']].concat(DXS.map(d => ['dx:' + d.k, d.t.replace(/\s+/g, ' ') + '順'])).map(([v, l]) => `<option value="${v}" ${CL.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <button style="margin-left:auto" onclick="clSet(()=>CL.open=!CL.open)">${CL.open ? '▲' : '▼'} 診断で絞り込み${nDx ? `（${nDx}件の条件）` : ''}</button>
-      ${nDx || CL.st ? '<button onclick="clSet(()=>{CL.dx={};CL.st=\'\'})">条件をクリア</button>' : ''}</div>
-    ${CL.open ? `<div class="clDx">${DXS.map(d => `<div class="clDxRow"><span class="clLab">${d.t}</span>${d.pre ? `<span class="dxPre">${d.pre}</span>` : ''}
+    <div class="row" style="gap:6px"><button onclick="clSet(()=>CL.open=!CL.open)">${CL.open ? '▲' : '▼'} 絞り込み${n ? `（${n}件の条件）` : ''}</button>
+      ${n ? '<button onclick="clSet(()=>{CL.dx={};CL.st=\'\';CL.sort=\'updated\'})">条件をクリア</button>' : ''}</div>
+    ${CL.open ? `<div class="clDx">
+      <div class="clDxRow"><span class="clLab">ステータス</span>${[''].concat(CASE_STATUS).map(s => `<button class="clChip ${CL.st === s ? 'on' : ''}" onclick="clSet(()=>CL.st='${s}')">${s || 'すべて'}</button>`).join('')}</div>
+      <div class="clDxRow"><span class="clLab">並べ替え</span><select style="width:auto" onchange="clSet(()=>CL.sort=this.value)">
+        ${[['updated', '更新が新しい順'], ['status', 'ステータス順'], ['id', 'ID順'], ['age', '年齢順']].concat(DXS.map(d => ['dx:' + d.k, d.t.replace(/\s+/g, ' ') + '順'])).map(([v, l]) => `<option value="${v}" ${CL.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${DXS.map(d => `<div class="clDxRow"><span class="clLab">${d.t}</span>${d.pre ? `<span class="dxPre">${d.pre}</span>` : ''}
       ${[''].concat(d.opts).map(o => `<button class="clChip ${(CL.dx[d.k] || '') === o ? 'on' : ''}" onclick="clSet(()=>CL.dx['${d.k}']='${o}')">${o || 'すべて'}</button>`).join('')}</div>`).join('')}</div>` : ''}
   </div>`;
 }
