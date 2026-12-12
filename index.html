@@ -580,6 +580,22 @@ tr.click:hover td:last-child{box-shadow:inset -1px 1px 0 var(--hov),inset 0 -1px
 .cephFold>summary{cursor:pointer;font-weight:700;color:var(--navy);padding:6px 10px;border:1px solid #dfe3ee;border-radius:8px;background:#f7f8fc;list-style-position:inside}
 .cephFold>summary:hover{border-color:#7cc8f2}
 .cephFold[open]>summary{margin-bottom:2px}
+/* 次回の予定 */
+.schTab{width:100%;border-collapse:collapse;font-size:13.5px;table-layout:fixed}
+.schTab td{padding:7px 8px;border-bottom:1px solid #eef0f6;vertical-align:top}
+.schTab tr:not(.muted){cursor:pointer}.schTab tr:not(.muted):hover{background:#f0f8ff}
+.schCard.bad h3{color:#b91c1c}.schCard.hot h3{color:#c2410c}.schCard.mute h3{color:#64748b}
+.schTab .bad{color:#b91c1c}
+.clChip .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
+/* タイムライン */
+.tlSvg{width:100%;height:auto;display:block}
+.tlList summary{cursor:pointer;font-weight:700;color:var(--navy);margin-top:6px}
+.tlTab{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}.tlTab td{padding:5px 6px;border-bottom:1px solid #f1f3f8;vertical-align:top}
+.tlEv{display:inline-block;margin:1px 4px 1px 0;padding:1px 8px;border-radius:10px;background:#f1f5f9;font-size:12px}
+.tlEv.k{background:#fee2e2}.tlEv.w{background:#dbeafe}.tlEv.b{background:#e0e7ff}.tlEv.x{background:#f3f4f6;color:#6b7280}.tlEv.tad{background:#d1fae5}.tlEv.el{background:#ffe4e6}
+.bkTab{width:100%;border-collapse:collapse;font-size:13px}.bkTab td{padding:6px 8px;border-bottom:1px solid #eef0f6}
+.tag.bad{background:#fee2e2;color:#b91c1c}.tag.warn{background:#fef3c7;color:#92400e}
+#view{padding-bottom:84px}
 </style>
 </head>
 <body>
@@ -1037,8 +1053,8 @@ function showRecovery(code, isNew){
 function buildChrome(){
   $('#hdrBtns').innerHTML = (MODE === 'pc' ? `<button class="primary" onclick="save()">保存</button>` : '') + `<button onclick="lockApp()">ロック</button>`;
   $('#tabs').innerHTML = MODE === 'pc'
-    ? `<button data-v="cases">症例</button><button data-v="clinics">医院設定</button><button data-v="settings">設定</button>`
-    : `<button data-v="cases">症例</button><button data-v="inbox" id="tabInbox">写真の送信</button><button data-v="settings">設定</button>`;
+    ? `<button data-v="cases">症例</button><button data-v="schedule">次回の予定</button><button data-v="clinics">医院設定</button><button data-v="settings">設定</button>`
+    : `<button data-v="cases">症例</button><button data-v="schedule">予定</button><button data-v="inbox" id="tabInbox">写真の送信</button><button data-v="settings">設定</button>`;
   updateInboxTab();
 }
 $('#tabs').onclick = e => { const v = e.target.dataset.v; if (v){ curCaseId = null; curClinicId = null; setView(v); } };
@@ -1066,6 +1082,7 @@ function render(){
   else if (view === 'compare') el.innerHTML = renderCompare();
   else if (view === 'progress') el.innerHTML = renderProgress();
   else if (view === 'visits') el.innerHTML = renderVisitsView();
+  else if (view === 'schedule') el.innerHTML = renderSchedule();
   if (view === 'case') updateDerived();
   // 同じ画面の描き直し（ボタンを押したときなど）はスクロール位置を保つ。画面が変わったときだけ一番上へ
   const key = view + ':' + (curCaseId || '');
@@ -1233,6 +1250,7 @@ function renderSettings(){
       <div class="row"><button onclick="scanInbox(true)">iPhoneから届いた写真を確認</button><button onclick="if(confirm('ロックして、別のGoogleアカウントでログインし直しますか？')){switchGoogle();lockApp()}">別のGoogleアカウントにする</button></div></div>
     ${renderAutoLockCard()}
     ${renderAiKeyCard()}
+    ${renderBackupCard()}
     ${renderSettingsBase()}`;
 }
 async function changePw(){
@@ -4041,7 +4059,7 @@ function renderVisits(){
       <td>${esc(v.next || '')}${v.nextDate ? `<div class="muted">予約 ${esc(v.nextDate.replace(/-/g, '/'))}</div>` : ''}</td>
       ${ro ? '' : `<td class="nw"><button onclick="openVisit('${v.id}')">編集</button></td>`}</tr>`).join('')}</table></div>` : '<p class="muted">まだ記録はありません。</p>'}`;
 }
-function refreshVisits(){ const el = $('#visitCard'); if (el) el.innerHTML = renderVisits(); }
+function refreshVisits(){ if (view === 'visits'){ render(); return; } const el = $('#visitCard'); if (el) el.innerHTML = renderVisits(); }
 /* ---------- 歯の状態（ボンディング中・抜歯済み・欠損）：それまでの来院記録を順に反映 ---------- */
 function toothStates(c, uptoDate, excludeId){
   const st = {};   // id → {bonded, gone:'抜歯'|'欠損'}
@@ -4224,14 +4242,16 @@ function saveVisit(){
 }
 function delVisit(id){ if (!confirm('この来院記録を削除しますか？')) return; const c = curCase(); c.visits = c.visits.filter(x => x.id !== id); markDirty(); VE = null; $('#modal').classList.remove('wide', 'vis'); closeModal(); refreshVisits(); }
 function visitSummaryLines(c){
-  return visitsOf(c).slice(0, 6).map(v => `${(v.date || '').replace(/-/g, '/')}：${[(v.kinds || []).join('・'), v.proc, wireText(v, 'U'), wireText(v, 'L'),
+  const tl = treatTimeline(c), head = tl.start ? [`動的治療の開始 ${tl.start.replace(/-/g, '/')}（${tl.end ? '保定開始 ' + tl.end.replace(/-/g, '/') + '、動的治療期間 ' : '開始から '}${tl.months.toFixed(1)}か月、来院${tl.vs.length}回）`] : [];
+  return head.concat(visitsOf(c).slice(0, 6).map(v => `${(v.date || '').replace(/-/g, '/')}：${[(v.kinds || []).join('・'), v.proc, wireText(v, 'U'), wireText(v, 'L'),
     toothGroups(v).map(g => selPlain(g.sel) + ' ' + g.text).join('、'),
-    (v.elastics || []).map(e => '顎間ゴム ' + elDesc(e, false)).join('、'), v.elastic, (v.tads || []).map(tadDesc).join('、'), v.next ? '次回 ' + v.next : ''].filter(Boolean).join(' ／ ')}`);
+    (v.elastics || []).map(e => '顎間ゴム ' + elDesc(e, false)).join('、'), v.elastic, (v.tads || []).map(tadDesc).join('、'), v.next ? '次回 ' + v.next : ''].filter(Boolean).join(' ／ ')}`));
 }
 
 function renderVisitsView(){
   const c = curCase();
   return `<div class="row noprint caseHead" style="justify-content:space-between"><div class="row"><button onclick="setView('${MODE === 'pc' ? 'case' : 'mcase'}')">← 症例に戻る</button><span class="tag">${esc(c.caseId)}</span><b>${esc(c.name || '')}</b><span class="muted">通院記録</span></div></div>
+    ${renderTimeline(c)}
     <div class="card" id="visitCard">${renderVisits()}</div>`;
 }
 /* ================= 治療前後の説明資料（2つの時点の比較を患者さん向けに） ================= */
@@ -4380,6 +4400,202 @@ function renderAiKeyCard(){
     <div class="grid g2"><div><label>APIキー</label><input type="password" autocomplete="off" data-p="settings.claudeKey" value="${esc(k)}" placeholder="sk-ant-..."></div>
       <div><label>モデル（空欄なら ${AI_MODEL_DEFAULT}）</label><input data-p="settings.claudeModel" value="${esc(db.settings.claudeModel || '')}"></div></div>
     <div class="muted" style="margin-top:4px">${k ? '設定済み' : '未設定'}</div></div>`;
+}
+
+/* ================= 1) 次回の予定の一覧（全症例・医院別） ================= */
+const SCH = {clinic:'all'};
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+const ymd = s => { const [y, m, d] = (s || '').split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const dayDiff = (a, b) => Math.round((ymd(a) - ymd(b)) / 864e5);
+const fmtMD = s => { if (!s) return ''; const d = ymd(s); return `${d.getMonth() + 1}/${d.getDate()}（${WD[d.getDay()]}）`; };
+function scheduleRows(){
+  const t = today(), rows = [];
+  for (const c of db.cases){
+    const vs = visitsOf(c); if (!vs.length) continue;
+    const lv = vs[0], k = clinicOf(c) || {};
+    if (SCH.clinic !== 'all' && (c.clinicId || '') !== SCH.clinic) continue;
+    const nd = lv.nextDate || '', diff = nd ? dayDiff(nd, t) : null;
+    const grp = !nd ? 'none' : diff < 0 ? 'over' : diff === 0 ? 'today' : diff === 1 ? 'tmr' : diff <= 7 ? 'week' : 'later';
+    if (grp === 'none' && !(lv.next || '').trim()) continue;
+    rows.push({c, k, lv, nd, diff, grp, tl:treatTimeline(c)});
+  }
+  return rows.sort((a, b) => (a.nd || '9999').localeCompare(b.nd || '9999') || (a.k.name || '').localeCompare(b.k.name || ''));
+}
+function renderSchedule(){
+  const rows = scheduleRows(), clinics = db.clinics || [];
+  const G = [['over', '予約日を過ぎて記録がない', 'bad'], ['today', '今日', 'hot'], ['tmr', '明日', 'hot'], ['week', '1週間以内', ''], ['later', 'それ以降', ''], ['none', '予約日が未定', 'mute']];
+  const chip = (id, name, col) => `<button class="clChip ${SCH.clinic === id ? 'on' : ''}" onclick="SCH.clinic='${id}';render()">${col ? `<span class="dot" style="background:${esc(col)}"></span>` : ''}${esc(name)}</button>`;
+  let h = `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="margin:0">次回の予定</h2>
+      <div class="row" style="flex-wrap:wrap;gap:4px">${chip('all', 'すべての医院')}${clinics.map(k => chip(k.id, k.name || k.abbr || '医院', k.color)).join('')}</div></div>
+    <div class="muted" style="margin-top:4px">各症例の通院記録の、いちばん新しい記録の「次回の予定」「次回の予約日」を集めています。行を押すと通院記録を開きます。</div></div>`;
+  if (!rows.length) return h + `<div class="card"><p class="muted">予定はまだありません。通院記録で「次回の予定」や「次回の予約日」を入れると、ここに出ます。</p></div>`;
+  for (const [g, title, cls] of G){
+    const rs = rows.filter(r => r.grp === g); if (!rs.length) continue;
+    h += `<div class="card schCard ${cls}"><h3>${title}<span class="muted" style="font-weight:400;font-size:13px"> ${rs.length}件</span></h3>
+      <div class="tblwrap"><table class="schTab"><colgroup><col style="width:110px"><col style="width:70px"><col style="width:20%"><col style="width:24%"><col><col style="width:80px"></colgroup><tr class="muted"><td>予約日</td><td>医院</td><td>患者</td><td>次回の予定</td><td>前回</td><td>経過</td></tr>
+      ${rs.map(r => { const lv = r.lv, w = ['U', 'L'].map(j => wireText(lv, j)).filter(Boolean).join(' ／ ');
+        return `<tr onclick="openCase('${r.c.id}');setView('visits')"><td class="nw"><b>${r.nd ? fmtMD(r.nd) : '未定'}</b>${r.grp === 'over' ? `<div class="bad" style="font-size:11px">${-r.diff}日経過</div>` : ''}</td>
+          <td class="nw"><span class="tag" style="${r.k.color ? `background:${esc(r.k.color)};color:#fff` : ''}">${esc(r.k.abbr || r.k.name || '—')}</span></td>
+          <td class="nw"><span class="muted">${esc(r.c.caseId || '')}</span> <b>${esc(r.c.name || '')}</b></td>
+          <td>${esc(lv.next || '') || '<span class="muted">—</span>'}</td>
+          <td><span class="nw">${esc(fmtMD(lv.date))}</span> ${esc((lv.kinds || []).join('・'))}${w ? `<div class="muted" style="font-size:11.5px">${esc(w)}</div>` : ''}</td>
+          <td class="nw">${r.tl.start ? `${r.tl.months.toFixed(1)}か月${r.tl.end ? '<div class="muted" style="font-size:11px">保定中</div>' : ''}` : '<span class="muted">—</span>'}</td></tr>`; }).join('')}
+      </table></div></div>`;
+  }
+  return h;
+}
+
+/* ================= 2) 治療経過のタイムライン ================= */
+const monthsBetween = (a, b) => Math.max(0, dayDiff(b, a) / 30.44);
+function treatTimeline(c){
+  const vs = (c.visits || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const has = (v, m) => Object.values(v.teeth || {}).some(t => (t.moves || []).includes(m));
+  const sv = vs.find(v => (v.kinds || []).includes('装置装着') || has(v, 'ボンディング')) || vs.find(v => v.wireU || v.wireL);
+  const start = sv ? sv.date : '';
+  const ev = start ? vs.find(v => v.date >= start && ((v.kinds || []).includes('保定装置') || (v.kinds || []).includes('装置撤去'))) : null;
+  const end = ev ? ev.date : '';
+  return {vs, start, end, months:start ? monthsBetween(start, end || today()) : 0};
+}
+function evTeeth(v, m){ const sel = {UR:[], UL:[], LR:[], LL:[]}; let n = 0; for (const [id, t] of Object.entries(v.teeth || {})) if ((t.moves || []).includes(m)){ sel[id.slice(0, 2)].push(id.slice(2)); n++; } return n ? selPlain(sel) : ''; }
+function timelineEvents(c){
+  const {vs, start} = treatTimeline(c), out = [];
+  let pw = {U:'', L:''}, ptad = new Set(), pel = new Set();
+  for (const v of vs){
+    const E = [];
+    (v.kinds || []).filter(k => ['装置装着', 'TAD埋入', '抜歯', '装置撤去', '保定装置'].includes(k)).forEach(k => E.push({t:k, cls:'k'}));
+    for (const j of ['U', 'L']){ const w = wireText(v, j).replace(/^[上下] /, ''); if (w && w !== pw[j]) E.push({t:`${j === 'U' ? '上顎' : '下顎'}ワイヤー ${w}`, cls:'w'}); if (w) pw[j] = w; }
+    for (const [m, lab] of [['ボンディング', 'ボンディング'], ['リボンディング', 'リボンディング'], ['ディボンディング', 'ディボンディング'], ['抜歯', '抜歯'], ['欠損', '欠損']]){ const s = evTeeth(v, m); if (s) E.push({t:`${lab} ${s}`, cls:m === '抜歯' ? 'x' : 'b'}); }
+    const tads = new Set((v.tads || []).map(t => t.k));
+    tads.forEach(k => { if (!ptad.has(k)) E.push({t:'TAD埋入 ' + tadName(k), cls:'tad'}); }); ptad.forEach(k => { if (!tads.has(k)) E.push({t:'TAD撤去 ' + tadName(k), cls:'tad'}); }); ptad = tads;
+    const els = new Set((v.elastics || []).map(e => elDesc(e, false)));
+    els.forEach(k => { if (!pel.has(k)) E.push({t:'顎間ゴム開始 ' + k, cls:'el'}); }); pel.forEach(k => { if (!els.has(k)) E.push({t:'顎間ゴム終了 ' + k, cls:'el'}); }); pel = els;
+    const dup = {TAD埋入:'tad', 抜歯:'x'}; for (let i = E.length - 1; i >= 0; i--){ const k = dup[E[i].t]; if (E[i].cls === 'k' && k && E.some(x => x.cls === k && x.t.startsWith(E[i].t))) E.splice(i, 1); }
+    if (E.length) out.push({v, E, m:start && v.date >= start ? monthsBetween(start, v.date) : null});
+  }
+  return out;
+}
+function renderTimeline(c){
+  const tl = treatTimeline(c); if (!tl.vs.length) return '';
+  const evs = timelineEvents(c), t0 = tl.vs[0].date, t1 = [today(), ...tl.vs.map(v => v.date)].sort().pop();
+  const span = Math.max(1, dayDiff(t1, t0)), X = d => 90 + (dayDiff(d, t0) / span) * 890;
+  // ワイヤーの帯（上顎・下顎）
+  const lane = (j, y) => { const runs = []; for (const v of tl.vs){ const w = wireText(v, j).replace(/^[上下] /, ''); if (!w) continue; const last = runs[runs.length - 1]; if (last && last.w === w) continue; if (last) last.to = v.date; runs.push({w, from:v.date, to:null}); }
+    if (runs.length) runs[runs.length - 1].to = t1;
+    const pal = ['#dbeafe', '#bfdbfe', '#c7d2fe', '#ddd6fe', '#fbcfe8', '#fde68a', '#bbf7d0', '#a5f3fc'];
+    return `<text x="80" y="${y + 17}" text-anchor="end" font-size="12" fill="#475569">${j === 'U' ? '上顎' : '下顎'}</text>` + runs.map((r, i) => { const x0 = X(r.from), x1 = Math.max(x0 + 3, X(r.to)), wd = x1 - x0;
+      return `<g><title>${esc(r.w)}（${esc(r.from)}〜）</title><rect x="${x0}" y="${y}" width="${wd}" height="24" rx="4" fill="${pal[i % pal.length]}" stroke="#fff"/>${wd > 34 ? `<text x="${x0 + 5}" y="${y + 16}" font-size="11" fill="#1e293b">${esc(r.w.length * 6.5 > wd - 8 ? r.w.slice(0, Math.max(2, Math.floor((wd - 8) / 6.5))) + '…' : r.w)}</text>` : ''}</g>`; }).join(''); };
+  let ticks = ''; if (tl.start){ const tot = monthsBetween(tl.start, t1), stepM = tot > 24 ? 6 : tot > 8 ? 3 : 1; for (let m = 0; m <= tot + 0.01; m += stepM){ const d = new Date(ymd(tl.start).getTime() + m * 30.44 * 864e5), ds = d.toISOString().slice(0, 10), x = X(ds); if (x < 90 || x > 981) continue; ticks += `<line x1="${x}" y1="18" x2="${x}" y2="104" stroke="#e2e8f0"/><text x="${x}" y="14" text-anchor="middle" font-size="10.5" fill="#64748b">${m}か月</text>`; } }
+  const marks = evs.map(e => `<g><title>${esc(e.v.date)}：${esc(e.E.map(x => x.t).join(' ／ '))}</title><circle cx="${X(e.v.date)}" cy="96" r="4.5" fill="${e.E.some(x => x.cls === 'k' || x.cls === 'x') ? '#e11d48' : '#64748b'}"/></g>`).join('');
+  const svg = `<svg viewBox="0 0 1000 112" class="tlSvg">${ticks}${lane('U', 24)}${lane('L', 56)}<line x1="90" y1="96" x2="980" y2="96" stroke="#cbd5e1"/>${marks}
+    ${tl.start ? `<line x1="${X(tl.start)}" y1="18" x2="${X(tl.start)}" y2="104" stroke="#2563eb" stroke-width="2"/>` : ''}${tl.end ? `<line x1="${X(tl.end)}" y1="18" x2="${X(tl.end)}" y2="104" stroke="#059669" stroke-width="2"/>` : ''}</svg>`;
+  const stat = tl.start ? `動的治療の開始 <b>${esc(tl.start)}</b>　${tl.end ? `保定開始 <b>${esc(tl.end)}</b>　動的治療期間 <b>${tl.months.toFixed(1)}か月</b>` : `開始から <b>${tl.months.toFixed(1)}か月</b>`}　来院 <b>${tl.vs.length}回</b>`
+    : `来院 <b>${tl.vs.length}回</b>　<span class="muted">（「装置装着」かボンディングを記録すると、開始からの月数を数えます）</span>`;
+  return `<div class="card"><h3>治療経過のタイムライン</h3><div style="margin-bottom:6px">${stat}</div>${svg}
+    ${evs.length ? `<details class="tlList" ${evs.length <= 8 ? 'open' : ''}><summary>できごとの一覧（${evs.length}件）</summary><table class="tlTab">${evs.slice().reverse().map(e => `<tr><td class="nw">${esc(e.v.date)}</td><td class="nw muted">${e.m != null ? e.m.toFixed(1) + 'か月' : ''}</td><td>${e.E.map(x => `<span class="tlEv ${x.cls}">${esc(x.t)}</span>`).join('')}</td></tr>`).join('')}</table></details>` : ''}</div>`;
+}
+
+/* ================= 3) バックアップと復元 ================= */
+let RESTORE = null;
+function renderBackupCard(){
+  return `<div class="card" id="bkCard"><h3>バックアップと復元</h3>
+    <div class="muted" style="margin-bottom:8px">Google Driveには、保存のたびの版（Driveの版の履歴）と、1日1回のコピー（過去14日分）が残っています。間違えて消したり上書きしたりしたときは、ここから前の状態に戻せます。症例ごとに戻すこともできます。</div>
+    <div class="row" style="flex-wrap:wrap"><button class="primary" onclick="showRestorePoints()">前の状態に戻す…</button>
+      <button onclick="exportFull(this)">写真ごとバックアップを書き出す</button><button onclick="restoreFromFile()">書き出したファイルから戻す…</button></div>
+    <div class="muted" style="margin-top:6px">書き出したファイルは暗号化されたままで、開くにはOrtho Notesのパスワードが必要です。USBメモリなど、Google Drive以外の場所にも保管しておくと安心です。</div>
+    <div id="bkList"></div></div>`;
+}
+async function showRestorePoints(){
+  const el = $('#bkList'); el.innerHTML = '<div class="muted" style="margin-top:8px">読み込んでいます…</div>';
+  try {
+    if (MODE === 'pc' && dirty) await save();
+    const pts = [];
+    if (mainId){ const r = await gjson(`/drive/v3/files/${mainId}/revisions?fields=revisions(id,modifiedTime,size)&pageSize=200`).catch(() => ({})); (r.revisions || []).forEach(x => pts.push({kind:'rev', id:x.id, t:x.modifiedTime, size:+x.size || 0})); }
+    const bdir = await dFolder('backup', await dFolder());
+    (await dList(`'${bdir}' in parents and trashed=false`)).filter(f => /\.onotes$/.test(f.name)).forEach(f => pts.push({kind:'bk', id:f.id, t:f.modifiedTime, size:+f.size || 0, name:f.name}));
+    pts.sort((a, b) => (b.t || '').localeCompare(a.t || ''));
+    if (pts.length && pts[0].kind === 'rev') pts[0].cur = true;
+    el.innerHTML = pts.length ? `<div class="tblwrap" style="margin-top:10px;max-height:340px;overflow:auto"><table class="bkTab"><tr class="muted"><td>日時</td><td>種類</td><td>大きさ</td><td></td></tr>
+      ${pts.slice(0, 60).map(p => `<tr><td class="nw">${esc(fmtDT(p.t))}</td><td>${p.kind === 'rev' ? (p.cur ? '今の状態' : '保存の版') : /restore/.test(p.name) ? '戻す前のコピー' : '1日1回のコピー'}</td><td class="nw muted">${Math.max(1, Math.round(p.size / 1024))}KB</td>
+        <td>${p.cur ? '' : `<button class="mini" onclick="openRestorePoint('${p.kind}','${p.id}','${esc(fmtDT(p.t))}')">中身を確認</button>`}</td></tr>`).join('')}</table></div>` : '<div class="muted" style="margin-top:8px">戻せる版がまだありません。</div>';
+  } catch(e){ el.innerHTML = `<div class="alert bad" style="margin-top:8px">読み込めませんでした：${esc(e.message)}</div>`; }
+}
+async function openRestorePoint(kind, id, label){
+  try {
+    const text = kind === 'rev' ? await (await gfetch(API + `/drive/v3/files/${mainId}/revisions/${id}?alt=media`)).text() : await dDownload(id);
+    await restorePreview(text, (kind === 'rev' ? '保存の版 ' : '1日1回のコピー ') + label);
+  } catch(e){ alert('読み込めませんでした：' + e.message); }
+}
+async function decryptAny(text){
+  const f = JSON.parse(text); if (f.app !== 'OrthoNotes' || f.v !== 2) throw new Error('Ortho Notesのデータファイルではありません');
+  try { return {data:JSON.parse(dec(await aesDec(dek, f))), same:true}; } catch(e){}
+  const pw = prompt('このバックアップは鍵が違います。バックアップを作ったときのパスワードを入れてください。'); if (!pw) throw new Error('中止しました');
+  let raw; try { raw = await aesDec(await pbkdfKey(pw, unb64(f.keys.pw.salt), PW_ITER), f.keys.pw); } catch(e){ throw new Error('パスワードが違います'); }
+  const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  return {data:JSON.parse(dec(await aesDec(k, f))), same:false};
+}
+async function restorePreview(text, label){
+  const {data, same} = await decryptAny(text);
+  RESTORE = {data, label, same};
+  showRestoreModal();
+}
+function caseSig(c){ return JSON.stringify(c, (k, v) => (k === 'src' || k === 'base') ? undefined : v); }
+function showRestoreModal(){
+  const {data, label, same} = RESTORE, cur = new Map(db.cases.map(c => [c.id, c]));
+  const rows = data.cases.map(c => { const n = cur.get(c.id); return {c, st:!n ? 'gone' : caseSig(n) === caseSig(c) ? 'same' : 'diff', n}; });
+  const only = db.cases.filter(c => !data.cases.some(x => x.id === c.id));
+  const lab = {gone:['今は消えている', 'bad'], diff:['内容が違う', 'warn'], same:['同じ', '']};
+  $('#modalInner').innerHTML = `<h2>この時点に戻しますか？</h2>
+    <div class="muted">${esc(label)}　｜　保存日時 ${esc(fmtDT(data.savedAt))}　｜　症例 ${data.cases.length}件（今は ${db.cases.length}件）</div>
+    ${same ? '' : '<div class="alert" style="margin-top:6px">鍵が違うバックアップです。Google Driveに別に保存された写真は戻せない場合があります（写真ごと書き出したファイルなら戻せます）。</div>'}
+    <div class="tblwrap" style="max-height:52vh;overflow:auto;margin-top:8px"><table class="bkTab"><tr class="muted"><td>症例</td><td>この時点の更新日時</td><td>今と比べて</td><td></td></tr>
+      ${rows.sort((a, b) => ({gone:0, diff:1, same:2})[a.st] - ({gone:0, diff:1, same:2})[b.st]).map(r => `<tr><td><span class="muted">${esc(r.c.caseId || '')}</span> ${esc(r.c.name || '')}</td><td class="nw muted">${esc(fmtDT(r.c.updated))}${r.n && r.st === 'diff' ? `<div style="font-size:11px">今：${esc(fmtDT(r.n.updated))}</div>` : ''}</td>
+        <td><span class="tag ${lab[r.st][1]}">${lab[r.st][0]}</span></td><td>${r.st === 'same' ? '' : `<button class="mini" onclick="restoreCase('${r.c.id}')">この症例を戻す</button>`}</td></tr>`).join('')}
+      ${only.map(c => `<tr><td><span class="muted">${esc(c.caseId || '')}</span> ${esc(c.name || '')}</td><td class="muted">—</td><td><span class="tag">この時点にはない（今だけ）</span></td><td></td></tr>`).join('')}</table></div>
+    <div class="muted" style="margin-top:8px">戻す前の今の状態は、自動で「戻す前のコピー」として残します。設定（パスワード・APIキーなど）は今のままです。</div>
+    <div class="row" style="justify-content:space-between;margin-top:10px"><button onclick="RESTORE=null;closeModal()">やめる</button><button class="danger" onclick="restoreAll()">全体をこの時点に戻す</button></div>`;
+  $('#modal').classList.remove('hidden');
+}
+async function backupBeforeRestore(){
+  if (MODE === 'pc' && dirty) await save();
+  if (!mainId) return;
+  const bdir = await dFolder('backup', await dFolder()), d = new Date(), st = today().replace(/-/g, '') + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + String(d.getSeconds()).padStart(2, '0');
+  await gjson(`/drive/v3/files/${mainId}/copy?fields=id`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:`OrthoNotes_restore_${st}.onotes`, parents:[bdir]})});
+  const old = (await dList(`'${bdir}' in parents and trashed=false`)).filter(f => /^OrthoNotes_restore_\d+\.onotes$/.test(f.name)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, -5);
+  for (const f of old) await dDelete(f.id).catch(() => {});
+}
+async function restoreCase(id){
+  const c = RESTORE.data.cases.find(x => x.id === id); if (!c) return;
+  if (!confirm(`「${c.caseId || ''} ${c.name || ''}」をこの時点の内容に戻しますか？`)) return;
+  try { await backupBeforeRestore(); } catch(e){ if (!confirm('戻す前のコピーを作れませんでした（' + e.message + '）。このまま戻しますか？')) return; }
+  const cp = JSON.parse(JSON.stringify(c)), i = db.cases.findIndex(x => x.id === id);
+  if (i >= 0) db.cases[i] = cp; else db.cases.push(cp);
+  markDirty(); await save(); showRestoreModal(); if (view !== 'settings') render();
+}
+async function restoreAll(){
+  if (!confirm('全体をこの時点の状態に戻します。よろしいですか？（今の状態は「戻す前のコピー」に残ります）')) return;
+  try { await backupBeforeRestore(); } catch(e){ if (!confirm('戻す前のコピーを作れませんでした（' + e.message + '）。このまま戻しますか？')) return; }
+  const settings = db.settings; db = JSON.parse(JSON.stringify(RESTORE.data)); db.settings = settings; db.clinics = db.clinics || [];
+  curCaseId = null; RESTORE = null; markDirty(); await save(); closeModal(); setView('cases');
+  alert('この時点の状態に戻しました。');
+}
+async function exportFull(btn){
+  const old = btn ? btn.textContent : '';
+  try {
+    if (btn){ btn.disabled = true; }
+    let i = 0; for (const c of db.cases){ i++; if (btn) btn.textContent = `写真を集めています（${i}/${db.cases.length}）`; await ensureImages(c); }
+    let miss = 0; for (const {im} of allImages()) for (const f of IMG_FIELDS) if (im[f[1]] && typeof im[f[0]] !== 'string') miss++;
+    const body = await aesEnc(dek, enc(JSON.stringify(db)));
+    const text = JSON.stringify({...header, iv:body.iv, ct:body.ct, full:true, exportedAt:new Date().toISOString()});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:'application/octet-stream'})); a.download = `OrthoNotes_full_${today().replace(/-/g, '')}.onotes`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    alert(`書き出しました（${Math.round(text.length / 1024 / 1024 * 10) / 10}MB）。` + (miss ? `\n※ 読み込めなかった写真が${miss}枚あり、その写真は含まれていません。` : ''));
+  } catch(e){ alert('書き出せませんでした：' + e.message); }
+  finally { if (btn){ btn.disabled = false; btn.textContent = old; } }
+}
+function restoreFromFile(){
+  const i = document.createElement('input'); i.type = 'file'; i.accept = '.onotes';
+  i.onchange = async () => { const f = i.files[0]; if (!f) return; try { await restorePreview(await f.text(), 'ファイル ' + f.name); } catch(e){ alert(e.message); } };
+  i.click();
 }
 
 const clinicOf = c => db.clinics.find(x => x.id === c.clinicId) || null;
