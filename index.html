@@ -596,6 +596,10 @@ tr.click:hover td:last-child{box-shadow:inset -1px 1px 0 var(--hov),inset 0 -1px
 .bkTab{width:100%;border-collapse:collapse;font-size:13px}.bkTab td{padding:6px 8px;border-bottom:1px solid #eef0f6}
 .tag.bad{background:#fee2e2;color:#b91c1c}.tag.warn{background:#fef3c7;color:#92400e}
 #view{padding-bottom:84px}
+/* 治療方針：右のプレビューを幅いっぱいに大きく（縦は列の中でスクロール） */
+.polWrap{grid-template-columns:minmax(330px,400px) minmax(0,1fr)}
+.polPrevCol{max-height:calc(100vh - var(--hdrH,50px) - 76px);overflow-y:auto;overflow-x:hidden;border-radius:4px}
+@media (max-width:900px){.polPrevCol{max-height:none;overflow:visible}}
 </style>
 </head>
 <body>
@@ -2878,11 +2882,8 @@ let polT = null;
 function polRefresh(){ const el = $('#polFit'); if (el){ el.innerHTML = polSheet(curCase()); polFit(); } }
 function polFit(){   // 用紙（A4横）を枠の幅に合わせて縮小表示
   const box = $('#polFit'), sh = box && box.querySelector('.polSheet'); if (!sh) return;
-  let s = Math.min(1, box.clientWidth / sh.offsetWidth);
-  if (view === 'policy' && MODE === 'pc'){   // 編集画面では用紙全体が画面の高さに収まるように
-    const top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdrH')) || 50) + 64;
-    s = Math.min(s, (window.innerHeight - top - 14) / sh.offsetHeight);
-  }
+  // 枠の幅いっぱいに表示（編集画面では大きめに拡大も可。縦は右の列の中でスクロール）
+  let s = Math.min(view === 'policy' && MODE === 'pc' ? 1.6 : 1, box.clientWidth / sh.offsetWidth);
   sh.style.transform = `scale(${s})`; box.style.height = sh.offsetHeight * s + 'px'; box.style.width = '';
 }
 function polBind(){ polFit(); setTimeout(polFit, 50); }
