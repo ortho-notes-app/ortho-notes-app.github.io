@@ -3979,7 +3979,8 @@ async function cleanupImages(){   // どの症例からも使われなくなっ�
 
 /* ================= 2) 別の端末での更新に気づく（上書き防止） ================= */
 let mainVer = null, conflictOpen = false;
-async function getVer(id){ const r = await gjson(`/drive/v3/files/${id}?fields=version,modifiedTime`); return r.version; }
+// 中身が実際に書き換わったときだけ変わる値（md5）で比べる。Driveの version は中身以外の変化（サーバー側の処理など）でも増えるため使わない
+async function getVer(id){ const r = await gjson(`/drive/v3/files/${id}?fields=md5Checksum,headRevisionId,modifiedTime`); return r.md5Checksum || r.headRevisionId || r.modifiedTime; }
 function showConflict(remoteVer){
   if (conflictOpen) return; conflictOpen = true;
   $('#modalInner').innerHTML = `<h2>別の端末でデータが更新されています</h2>
