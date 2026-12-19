@@ -600,6 +600,12 @@ tr.click:hover td:last-child{box-shadow:inset -1px 1px 0 var(--hov),inset 0 -1px
 .polWrap{grid-template-columns:minmax(330px,400px) minmax(0,1fr)}
 .polPrevCol{max-height:calc(100vh - var(--hdrH,50px) - 76px);overflow-y:auto;overflow-x:hidden;border-radius:4px}
 @media (max-width:900px){.polPrevCol{max-height:none;overflow:visible}}
+/* 説明資料：本文の下に治療方針の用紙を縦に並べる */
+.docwrap{flex-direction:column;align-items:center}
+.docwrap>.doc{flex:none;max-width:100%;box-sizing:border-box}
+.docwrap>.docPol{width:194mm;max-width:100%}
+.docPol .polSheet{box-shadow:0 2px 12px rgba(0,0,0,.1)}
+@media print{.docwrap>.docPol{width:auto}}
 </style>
 </head>
 <body>
