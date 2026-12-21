@@ -139,6 +139,11 @@ button.warnBtn{background:#d97706;border-color:#d97706}
 .att1 img{width:160px;height:120px;object-fit:contain;background:#f8fafc;border:1px solid var(--line);border-radius:8px;cursor:zoom-in}
 .pdfIco{width:90px;height:110px;border-radius:8px;background:#fee2e2;color:#b91c1c;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid #fecaca}
 .attMeta{flex:1;min-width:0}.attMeta input{padding:4px 8px}
+.setBar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.setBar button{border-radius:10px;padding:5px 12px;background:#fff;text-align:left;line-height:1.3}
+.setBar button small{display:block;font-size:10.5px;color:var(--muted)}
+.setBar button.on{background:var(--navy);border-color:var(--navy);color:#fff}.setBar button.on small{color:#c7d2fe}
+.setBar button.add{border-style:dashed;color:var(--accent)}
 /* chat */
 .chat{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
 .chat .chd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--navy)}
@@ -329,7 +334,7 @@ function renderList(){
         <div class="s">${phaseSel(c)}${isSup() ? `<span>${esc(denName(c.dentist))}</span>` : ''}${c.info.age ? `<span>${esc(c.info.age)}歳</span>` : ''}${c.treatStartDate ? `<span class="lm">開始${treatMonths(c).toFixed(1)}か月</span>` : ''}${miss ? `<span style="color:${c.status === 'draft' ? 'var(--bad)' : '#b45309'}">${c.status === 'draft' ? '' : '⚠'}不足 ${miss}</span>` : ''}</div>
         <div class="s">${esc((c.info.cc || '').slice(0, 24))}</div></div>`; }).join('') : `<div class="empty">${isSup() ? '提出された症例はまだありません。' : '「＋ 新しい症例」から提出できます。'}</div>`}</div>`;
 }
-function openCase(id){ UI.caseId = id; const c = curCase(); UI.tab = (!isSup() && ['draft', 'needmore'].includes(c.status)) ? 'data' : (isSup() && ['submitted', 'reviewing'].includes(c.status) ? 'data' : UI.tab || 'data'); UI.pend = []; UI.mpane = 'main'; render(); }
+function openCase(id){ UI.caseId = id; UI.setId = 'base'; const c = curCase(); UI.tab = (!isSup() && ['draft', 'needmore'].includes(c.status)) ? 'data' : (isSup() && ['submitted', 'reviewing'].includes(c.status) ? 'data' : UI.tab || 'data'); UI.pend = []; UI.mpane = 'main'; render(); }
 
 function renderMain(){
   const c = curCase(), el = $('#mainPane');
@@ -352,8 +357,68 @@ function caseActions(c){
   return '';
 }
 
-/* --- 提出データ --- */
+/* --- 提出データ：時点ごとのタブ（初診時・治療開始〇か月など） --- */
+function cs(c){ c = c || curCase(); const id = UI.setId; if (!c || !id || id === 'base') return c; return (c.sets || []).find(x => x.id === id) || c; }
+function sortedSets(c){ return (c.sets || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')); }
+function setLabel(c, st){
+  if (st.kind === 'custom') return st.label || '資料';
+  if (st.kind === 'end') return '動的治療終了時';
+  if (st.kind === 'retain'){ const e = (c.sets || []).find(x => x.kind === 'end'); const m = e ? monthsFrom(e.date, st.date) : null; return m != null && m >= 0.5 ? `保定${m < 12 ? Math.round(m) + 'か月' : Math.floor(m / 12) + '年' + (Math.round(m % 12) ? Math.round(m % 12) + 'か月' : '')}` : '保定開始時'; }
+  if (!c.treatStartDate) return '治療中（' + (st.date || '').replace(/-/g, '/') + '）';
+  const m = monthsFrom(c.treatStartDate, st.date);
+  if (m < 0.5) return '治療開始時';
+  if (m < 11.5) return `治療開始${Math.round(m)}か月`;
+  const y = Math.floor((m + 0.5) / 12), mm = Math.round(m - y * 12);
+  return `治療開始${y}年${mm > 0 ? mm + 'か月' : ''}`;
+}
+function setName(c){ const P = cs(c); return P === c ? '初診時' : setLabel(c, P); }
+function setBar(c){
+  const sets = sortedSets(c), cur = UI.setId && sets.some(x => x.id === UI.setId) ? UI.setId : 'base';
+  const canAdd = !isSup() && c.status !== 'draft';
+  return `<div class="setBar">${[{id:'base', l:'初診時', d:c.submittedAt ? new Date(c.submittedAt).toISOString().slice(0, 10) : ''}].concat(sets.map(x => ({id:x.id, l:setLabel(c, x), d:x.date}))).map(x => `<button class="${cur === x.id ? 'on' : ''}" onclick="UI.setId='${x.id}';renderMain()">${esc(x.l)}${x.d ? `<small>${esc(x.d.replace(/-/g, '/'))}</small>` : ''}</button>`).join('')}
+    ${canAdd ? `<button class="add" onclick="setForm()">＋ 資料を追加</button>` : ''}</div>`;
+}
 function tabData(c){
+  if (UI.setId && UI.setId !== 'base' && !(c.sets || []).some(x => x.id === UI.setId)) UI.setId = 'base';
+  const P = cs(c);
+  if (P === c) return setBar(c) + tabDataBase(c);
+  const edit = !isSup();
+  return setBar(c) + `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><div><b style="font-size:16px">${esc(setLabel(c, P))}</b> <span class="muted">${esc((P.date || '').replace(/-/g, '/'))}</span></div>
+      <div class="row">${edit ? `<button class="mini" onclick="setForm('${P.id}')">日付・名前を直す</button><button class="mini danger" onclick="delSet('${P.id}')">削除</button><button class="mini primary" onclick="notifySet('${P.id}')">監修医に知らせる</button>` : `<button class="mini" onclick="dlAll()">↓ まとめてダウンロード</button>`}</div></div>
+      ${edit ? `<label>メモ</label><textarea oninput="cs().note=this.value;curCase().updated=now();save()" placeholder="例：動的治療終了。保定装置を装着しました。">${esc(P.note || '')}</textarea>` : P.note ? `<div style="white-space:pre-wrap;margin-top:6px">${rich(P.note)}</div>` : ''}</div>
+    <div class="card"><h3>写真・レントゲン</h3>${edit ? `<div class="muted" style="margin-bottom:6px">この時点の写真を入れてください（枠を押す・ドラッグ・<button class="mini" onclick="pickBulk()">まとめて追加…</button>）。全部そろっていなくても大丈夫です。</div>` : ''}
+      ${PHOTO_GROUPS.map(g => `<div class="grpT">${g.t}</div><div class="slots">${g.items.map(([k, n]) => slotHtml(c, k, n, 0, edit, false)).join('')}</div>`).join('')}</div>`
+    + extrasCard(c, edit) + scansCard(c, edit);
+}
+function setForm(id){
+  const c = curCase(), st = id ? c.sets.find(x => x.id === id) : {date:new Date().toISOString().slice(0, 10), kind:'auto'};
+  const kinds = [['auto', c.treatStartDate ? '治療開始からの期間（自動）' : '治療中（日付）'], ['end', '動的治療終了時'], ['retain', '保定中（終了からの期間）'], ['custom', '自由に名前を付ける']];
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">${id ? '資料の日付・名前を直す' : '資料を追加する'}</h3>
+    <div class="muted">治療の途中や終了時の写真・3Dデータなどを、時点ごとに分けて送れます。</div>
+    <label>撮影日</label><input type="date" id="stDate" value="${esc(st.date || '')}" oninput="stPrev()">
+    <label>名前</label>${kinds.map(([k, n]) => `<label class="chk"><input type="radio" name="stKind" value="${k}" ${st.kind === k ? 'checked' : ''} onchange="stPrev()"> ${n}</label>`).join('')}
+    <input id="stLabel" placeholder="例：TAD埋入後、拡大終了時" value="${esc(st.kind === 'custom' ? st.label || '' : '')}" oninput="stPrev()" style="margin-top:4px">
+    <div class="palPrev" id="stPrev"></div>
+    ${c.treatStartDate ? '' : '<div class="muted" style="font-size:12px;margin-top:4px">「▶ 治療開始」を押しておくと、「治療開始6か月」のように自動で名前が付きます。</div>'}
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="closeModal()">やめる</button><button class="primary" onclick="saveSet(${id ? `'${id}'` : ''})">${id ? '直す' : '追加する'}</button></div>`;
+  openModal(); stPrev();
+}
+function stVals(){ return {date:$('#stDate').value, kind:(document.querySelector('input[name=stKind]:checked') || {}).value || 'auto', label:$('#stLabel').value.trim()}; }
+function stPrev(){ const v = stVals(); $('#stLabel').style.display = v.kind === 'custom' ? '' : 'none'; $('#stPrev').innerHTML = `タブの名前：<b style="margin-left:6px">${esc(setLabel(curCase(), v))}</b>`; }
+function saveSet(id){
+  const c = curCase(), v = stVals(); if (!v.date) return alert('撮影日を入れてください'); if (v.kind === 'custom' && !v.label) return alert('名前を入れてください');
+  c.sets = c.sets || [];
+  if (id) Object.assign(c.sets.find(x => x.id === id), v);
+  else { const st = Object.assign({id:uid(), photos:{}, extras:[], scans:[], note:''}, v); c.sets.push(st); UI.setId = st.id; }
+  c.updated = now(); closeModal(); save(true); renderMain();
+}
+function delSet(id){ const c = curCase(), st = c.sets.find(x => x.id === id); if (!confirm(`「${setLabel(c, st)}」の資料を削除しますか？（写真や3Dデータも消えます）`)) return; c.sets = c.sets.filter(x => x.id !== id); UI.setId = 'base'; c.updated = now(); save(true); renderMain(); }
+function notifySet(id){
+  const c = curCase(), st = c.sets.find(x => x.id === id), n = Object.keys(st.photos || {}).length + (st.extras || []).length, ns = (st.scans || []).length;
+  (S.msgs[c.id] = S.msgs[c.id] || []).push({id:uid(), role:'den', name:myName(), text:`「${setLabel(c, st)}」（${st.date.replace(/-/g, '/')}）の資料を追加しました。\n写真 ${n}枚${ns ? `・3Dデータ ${ns}件` : ''}`, ts:now()});
+  c.updated = now(); save(true); renderChat(); renderList(); alert('監修医に知らせました（チャットに送りました）');
+}
+function tabDataBase(c){
   const edit = !isSup() && ['draft', 'needmore'].includes(c.status), miss = missing(c), tot = reqTotal(), req = c.requests || [];
   let h = '';
   if (!isSup() && c.status === 'needmore') h += `<div class="alert warn"><b>監修医から追加資料の依頼があります。</b><br>${req.map(k => esc(PHOTO_NAME[k] || k)).join('、')}${c.reqNote ? `<br>${esc(c.reqNote)}` : ''}<br>黄色の枠の資料を入れて「再提出」を押してください。</div>`;
@@ -381,8 +446,8 @@ function fieldHtml(c, [k, n, r], wide){
   return `<div>${lab}<input value="${v}" ${k === 'age' ? 'inputmode="numeric"' : ''} oninput="setInfo('${k}',this.value)"></div>`;
 }
 function slotHtml(c, k, n, r, edit, hl){
-  const im = c.photos[k], cls = `slot ${im ? 'has' : ''} ${r ? 'req' : ''} ${hl ? 'reqd' : ''}`;
-  const evs = edit ? `onclick="pickPhoto('${k}')" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="dropPhoto(event,'${k}')"` : (im ? `onclick="lightbox(S.cases.find(x=>x.id==='${c.id}').photos['${k}'])"` : '');
+  const im = cs(c).photos[k], cls = `slot ${im ? 'has' : ''} ${r ? 'req' : ''} ${hl ? 'reqd' : ''}`;
+  const evs = edit ? `onclick="pickPhoto('${k}')" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="dropPhoto(event,'${k}')"` : (im ? `onclick="lightbox(cs().photos['${k}'])"` : '');
   return `<div class="${cls}" ${evs}>${im ? `<img src="${im}" alt=""><div class="cap">${esc(n)}</div>${edit ? `<button class="x" title="外す" onclick="event.stopPropagation();rmPhoto('${k}')">×</button>` : isSup() ? `<button class="x dl" title="この画像をダウンロード" onclick="event.stopPropagation();dlPhoto('${k}')">↓</button>` : ''}` : edit ? `<div>${esc(n)}<br><span style="font-size:20px">＋</span></div>` : `<div>${esc(n)}<br><span style="font-size:11px">未提出</span></div>`}</div>`;
 }
 function setInfo(k, v){ const c = curCase(); c.info[k] = v; c.updated = now(); save(); updateProgress(); }
@@ -403,20 +468,20 @@ async function toJpeg(file, max = 1600){
   return cv.toDataURL('image/jpeg', .85);
 }
 function pickFiles(multi){ return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = !!multi; i.onchange = () => res([...i.files]); i.click(); }); }
-async function setPhoto(k, f){ try { const c = curCase(); c.photos[k] = await toJpeg(f); c.updated = now(); await save(true); renderMain(); renderList(); } catch(e){ alert('この画像は読み込めませんでした（JPEG・PNGなどにしてください）'); } }
+async function setPhoto(k, f){ try { const c = curCase(); cs(c).photos[k] = await toJpeg(f); c.updated = now(); await save(true); renderMain(); renderList(); } catch(e){ alert('この画像は読み込めませんでした（JPEG・PNGなどにしてください）'); } }
 async function pickPhoto(k){ const fs = await pickFiles(false); if (fs[0]) setPhoto(k, fs[0]); }
 function dropPhoto(e, k){ e.preventDefault(); e.currentTarget.classList.remove('drag'); const fs = [...e.dataTransfer.files].filter(f => f.type.startsWith('image/')); if (fs.length > 1) return bulkAdd(fs); if (fs[0]) setPhoto(k, fs[0]); }
-function rmPhoto(k){ const c = curCase(); delete c.photos[k]; c.updated = now(); save(); renderMain(); renderList(); }
+function rmPhoto(k){ const c = curCase(); delete cs(c).photos[k]; c.updated = now(); save(); renderMain(); renderList(); }
 async function pickBulk(){ const fs = await pickFiles(true); if (fs.length) bulkAdd(fs); }
 async function bulkAdd(fs){
-  const c = curCase(), empty = PHOTO_GROUPS.flatMap(g => g.items.map(i => i[0])).filter(k => !c.photos[k]);
+  const c = curCase(), P = cs(c), empty = PHOTO_GROUPS.flatMap(g => g.items.map(i => i[0])).filter(k => !P.photos[k]);
   fs.sort((a, b) => a.name.localeCompare(b.name, 'ja', {numeric:true}));
-  for (let i = 0; i < fs.length && i < empty.length; i++){ try { c.photos[empty[i]] = await toJpeg(fs[i]); } catch(e){} }
+  for (let i = 0; i < fs.length && i < empty.length; i++){ try { P.photos[empty[i]] = await toJpeg(fs[i]); } catch(e){} }
   c.updated = now(); await save(true); renderMain(); renderList();
   if (fs.length) alert('空いている枠に、ファイル名の順で入れました。違う枠に入ったものは、正しい枠にドラッグし直してください。');
 }
 document.addEventListener('dragover', e => { if (e.target.closest && !e.target.closest('.slot, .cin, #chatPane')) e.preventDefault(); });
-document.addEventListener('drop', e => { if (e.defaultPrevented) return; const c = curCase(); if (!c || isSup() || !['draft', 'needmore'].includes(c.status) || (e.target.closest && e.target.closest('#chatPane'))) return; e.preventDefault(); const all = [...e.dataTransfer.files], sc = all.filter(isScanFile), fs = all.filter(f => f.type.startsWith('image/')); if (sc.length) addScans(sc); if (fs.length && !(e.target.closest && e.target.closest('#exCard'))) bulkAdd(fs); else if (fs.length) addExtras(fs); });
+document.addEventListener('drop', e => { if (e.defaultPrevented) return; const c = curCase(); if (!c || isSup() || (cs(c) === c && !['draft', 'needmore'].includes(c.status)) || UI.tab !== 'data' || (e.target.closest && e.target.closest('#chatPane'))) return; e.preventDefault(); const all = [...e.dataTransfer.files], sc = all.filter(isScanFile), fs = all.filter(f => f.type.startsWith('image/')); if (sc.length) addScans(sc); if (fs.length && !(e.target.closest && e.target.closest('#exCard'))) bulkAdd(fs); else if (fs.length) addExtras(fs); });
 
 function newCase(){
   const c = {id:uid(), dentist:myDen(), status:'draft', info:{}, photos:{}, dx:{}, reports:[], requests:[], created:now(), updated:now()};
@@ -480,40 +545,40 @@ function doUndoTreat(){
 
 /* --- その他の写真 --- */
 function extrasCard(c, edit){
-  const ex = c.extras || [];
+  const ex = cs(c).extras || [];
   if (!edit && !ex.length) return '';
   return `<div class="card" id="exCard"><h3>その他の写真</h3>${edit ? '<div class="muted" style="margin-bottom:6px">決まった枠以外の写真（追加の口腔内写真、デンタル、模型、CTの画像など）を入れられます。説明も書けます。</div>' : ''}
-    <div class="slots">${ex.map((x, i) => `<div><div class="slot has" onclick="lightbox(curCase().extras[${i}].src)"><img src="${x.src}" alt="">${edit ? `<button class="x" onclick="event.stopPropagation();rmExtra(${i})">×</button>` : isSup() ? `<button class="x dl" title="ダウンロード" onclick="event.stopPropagation();dlExtra(${i})">↓</button>` : ''}</div>
-      ${edit ? `<input class="exCap" placeholder="説明（例：右側デンタル）" value="${esc(x.cap || '')}" oninput="curCase().extras[${i}].cap=this.value;curCase().updated=now();save()">` : `<div class="exCapV">${esc(x.cap || '')}</div>`}</div>`).join('')}
+    <div class="slots">${ex.map((x, i) => `<div><div class="slot has" onclick="lightbox(cs().extras[${i}].src)"><img src="${x.src}" alt="">${edit ? `<button class="x" onclick="event.stopPropagation();rmExtra(${i})">×</button>` : isSup() ? `<button class="x dl" title="ダウンロード" onclick="event.stopPropagation();dlExtra(${i})">↓</button>` : ''}</div>
+      ${edit ? `<input class="exCap" placeholder="説明（例：右側デンタル）" value="${esc(x.cap || '')}" oninput="cs().extras[${i}].cap=this.value;curCase().updated=now();save()">` : `<div class="exCapV">${esc(x.cap || '')}</div>`}</div>`).join('')}
     ${edit ? `<div class="slot" onclick="pickExtras()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="event.preventDefault();event.stopPropagation();this.classList.remove('drag');addExtras([...event.dataTransfer.files].filter(f=>f.type.startsWith('image/')))"><div>追加<br><span style="font-size:20px">＋</span></div></div>` : ''}</div></div>`;
 }
 async function pickExtras(){ const fs = await pickFiles(true); if (fs.length) addExtras(fs); }
-async function addExtras(fs){ const c = curCase(); c.extras = c.extras || []; for (const f of fs){ try { c.extras.push({id:uid(), src:await toJpeg(f), cap:''}); } catch(e){} } c.updated = now(); await save(true); renderMain(); }
-function rmExtra(i){ const c = curCase(); c.extras.splice(i, 1); c.updated = now(); save(); renderMain(); }
+async function addExtras(fs){ const c = curCase(), P = cs(c); P.extras = P.extras || []; for (const f of fs){ try { P.extras.push({id:uid(), src:await toJpeg(f), cap:''}); } catch(e){} } c.updated = now(); await save(true); renderMain(); }
+function rmExtra(i){ const c = curCase(); cs(c).extras.splice(i, 1); c.updated = now(); save(); renderMain(); }
 
 /* --- 口腔内スキャン（3Dデータ） --- */
 const SCAN_JAWS = ['上顎', '下顎', '咬合（バイト）', 'その他'];
 const isScanFile = f => /\.(stl|ply|obj)$/i.test(f.name);
 const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB';
 function scansCard(c, edit){
-  const sc = c.scans || [];
+  const sc = cs(c).scans || [];
   if (!edit && !sc.length) return '';
   return `<div class="card" id="scCard" ${edit ? `ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="event.preventDefault();event.stopPropagation();this.classList.remove('drag');addScans([...event.dataTransfer.files].filter(isScanFile))"` : ''}><h3>口腔内スキャン（3Dデータ）</h3>
     ${edit ? '<div class="muted" style="margin-bottom:6px">口腔内スキャナーから書き出した STL・PLY・OBJ を送れます（任意・複数可・この欄にドラッグも可）。</div>' : ''}
-    ${sc.length ? `<table class="scTab">${sc.map((x, i) => `<tr><td>🦷</td><td>${edit ? `<select onchange="curCase().scans[${i}].jaw=this.value;curCase().updated=now();save()">${SCAN_JAWS.map(j => `<option ${j === x.jaw ? 'selected' : ''}>${j}</option>`).join('')}</select>` : `<b>${esc(x.jaw)}</b>`}</td>
+    ${sc.length ? `<table class="scTab">${sc.map((x, i) => `<tr><td>🦷</td><td>${edit ? `<select onchange="cs().scans[${i}].jaw=this.value;curCase().updated=now();save()">${SCAN_JAWS.map(j => `<option ${j === x.jaw ? 'selected' : ''}>${j}</option>`).join('')}</select>` : `<b>${esc(x.jaw)}</b>`}</td>
       <td>${esc(x.name)}<div class="muted" style="font-size:11.5px">${fmtSize(x.size)}</div></td><td style="text-align:right">${edit ? `<button class="mini danger" onclick="rmScan(${i})">削除</button>` : `<button class="mini" onclick="dlScan(${i})">↓ ダウンロード</button>`}</td></tr>`).join('')}</table>` : '<div class="muted">まだありません。</div>'}
     ${edit ? `<div class="row" style="margin-top:8px"><button onclick="pickScans()">＋ 3Dデータを追加…</button></div>` : `<div class="muted" style="font-size:12px;margin-top:6px">ダウンロードしたデータは、Ortho Notesの「口腔内スキャン」に入れると3Dで見たり計測したりできます。</div>`}</div>`;
 }
 function pickScans(){ const i = document.createElement('input'); i.type = 'file'; i.accept = '.stl,.ply,.obj'; i.multiple = true; i.onchange = () => addScans([...i.files]); i.click(); }
 async function addScans(fs){
   fs = fs.filter(isScanFile); if (!fs.length) return alert('STL・PLY・OBJ のファイルを選んでください');
-  const c = curCase(); c.scans = c.scans || [];
+  const c = curCase(), P = cs(c); P.scans = P.scans || [];
   for (const f of fs){ if (f.size > 200 * 1048576){ alert(f.name + ' は大きすぎます（200MBまで）'); continue; }
     const n = f.name.toLowerCase(), jaw = /upper|max|上/.test(n) ? '上顎' : /lower|mand|下/.test(n) ? '下顎' : /bite|occl|咬/.test(n) ? '咬合（バイト）' : 'その他';
-    c.scans.push({id:uid(), name:f.name, size:f.size, jaw, blob:new Blob([await f.arrayBuffer()], {type:'application/octet-stream'})}); }
+    P.scans.push({id:uid(), name:f.name, size:f.size, jaw, blob:new Blob([await f.arrayBuffer()], {type:'application/octet-stream'})}); }
   c.updated = now(); await save(true); renderMain();
 }
-function rmScan(i){ const c = curCase(); c.scans.splice(i, 1); c.updated = now(); save(); renderMain(); }
+function rmScan(i){ const c = curCase(); cs(c).scans.splice(i, 1); c.updated = now(); save(); renderMain(); }
 
 /* --- 添付（ポリゴン分析・資料） --- */
 function attList(att, edit){
@@ -540,9 +605,9 @@ function dataToBlob(src){ const [h, b] = src.split(','), bin = atob(b), u = new 
 function dlBlob(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
 const safeName = s => String(s || '').replace(/[\\/:*?"<>|\s]+/g, '_');
 const caseTag = c => safeName(c.info.pid || 'case');
-function dlPhoto(k){ const c = curCase(); dlBlob(dataToBlob(c.photos[k]), `${caseTag(c)}_${safeName(PHOTO_NAME[k])}.jpg`); }
-function dlExtra(i){ const c = curCase(), x = c.extras[i]; dlBlob(dataToBlob(x.src), `${caseTag(c)}_その他${i + 1}${x.cap ? '_' + safeName(x.cap) : ''}.jpg`); }
-function dlScan(i){ const c = curCase(), x = c.scans[i]; dlBlob(x.blob, `${caseTag(c)}_${safeName(x.jaw)}_${x.name}`); }
+function dlPhoto(k){ const c = curCase(); dlBlob(dataToBlob(cs(c).photos[k]), `${caseTag(c)}_${safeName(setName(c))}_${safeName(PHOTO_NAME[k])}.jpg`); }
+function dlExtra(i){ const c = curCase(), x = cs(c).extras[i]; dlBlob(dataToBlob(x.src), `${caseTag(c)}_その他${i + 1}${x.cap ? '_' + safeName(x.cap) : ''}.jpg`); }
+function dlScan(i){ const c = curCase(), x = cs(c).scans[i]; dlBlob(x.blob, `${caseTag(c)}_${safeName(x.jaw)}_${x.name}`); }
 // 無圧縮ZIP（外部ライブラリなし）
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(u){ let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
@@ -564,9 +629,13 @@ async function dlAll(){
   const c = curCase(), tag = caseTag(c), u8 = async b => new Uint8Array(await b.arrayBuffer()), files = [];
   const info = [`患者ID：${c.info.pid || ''}`, `担当：${denName(c.dentist)}`, `提出日：${c.submittedAt ? fmtD(c.submittedAt) : ''}`, ...TEXT_FIELDS.slice(1).map(([k, n]) => `${n}：${c.info[k] || ''}`), ...(missing(c).length ? [`不足：${missing(c).join('、')}`, `不足の理由：${c.missingReason || ''}`] : [])].join('\r\n');
   files.push({name:`${tag}/基本情報.txt`, data:new TextEncoder().encode('\ufeff' + info)});
-  for (const g of PHOTO_GROUPS) for (const [k] of g.items) if (c.photos[k]) files.push({name:`${tag}/${safeName(g.t)}/${tag}_${safeName(PHOTO_NAME[k])}.jpg`, data:await u8(dataToBlob(c.photos[k]))});
-  for (const [i, x] of (c.extras || []).entries()) files.push({name:`${tag}/その他の写真/${tag}_その他${i + 1}${x.cap ? '_' + safeName(x.cap) : ''}.jpg`, data:await u8(dataToBlob(x.src))});
-  for (const x of (c.scans || [])) files.push({name:`${tag}/3Dデータ/${safeName(x.jaw)}_${x.name}`, data:await u8(x.blob)});
+  for (const P of [c, ...sortedSets(c)]){
+    const dir = `${tag}/${safeName((P === c ? '01_初診時' : P.date + '_' + setLabel(c, P)))}`;
+    for (const g of PHOTO_GROUPS) for (const [k] of g.items) if ((P.photos || {})[k]) files.push({name:`${dir}/${safeName(g.t)}/${tag}_${safeName(PHOTO_NAME[k])}.jpg`, data:await u8(dataToBlob(P.photos[k]))});
+    for (const [i, x] of (P.extras || []).entries()) files.push({name:`${dir}/その他の写真/${tag}_その他${i + 1}${x.cap ? '_' + safeName(x.cap) : ''}.jpg`, data:await u8(dataToBlob(x.src))});
+    for (const x of (P.scans || [])) files.push({name:`${dir}/3Dデータ/${safeName(x.jaw)}_${x.name}`, data:await u8(x.blob)});
+    if (P !== c && P.note) files.push({name:`${dir}/メモ.txt`, data:new TextEncoder().encode('\ufeff' + P.note)});
+  }
   dlBlob(makeZip(files), `${tag}_提出データ.zip`);
 }
 
@@ -772,6 +841,7 @@ function seed(){
     {id:'r5', date:D(60), wireU:'.019×.025 SS', wireL:'.017×.025 SS', text:'SSに交換、TADからパワーチェーンでAR開始。', photos:[fakeIo({t:'5か月', b:1}, .15)], ts:T(60), comments:[]},
     {id:'r6', date:D(2), wireU:'.019×.025 SS', wireL:'.017×.025 SS', text:'抜歯スペースが残り2mmほど。前歯が少し挺出気味に見えます。', photos:[fakeIo({t:'7か月', b:1}, .05)], ts:T(2), comments:[{id:'k6', role:'den', name:'田中先生', text:'このまま続けて大丈夫でしょうか？', ts:T(2) + 600e3}]},
   ];
+  c4.sets = [{id:'set1', date:D(30), kind:'auto', note:'抜歯スペースの閉鎖途中です。', photos:{iF:fakeIo({t:'6か月 正面', b:1}, .1), iR:fakeIo({t:'6か月 右側方', b:1}, .1), iL:fakeIo({t:'6か月 左側方', b:1}, .1)}, extras:[], scans:[]}];
   c2.phase = '相談待ち'; c3.phase = '相談待ち';
   return {v:2, rev:1, cases:[c4, c1, c2, c3], read:{'den:tanaka':{demo4:T(3)}, sup:{demo4:T(3)}}, msgs:{
     demo4:[{id:'n1', role:'sys', text:'田中先生が症例を提出しました', ts:T(245)}, {id:'n2', role:'sys', text:'監修医が診断・治療方針を共有しました', ts:T(238)}, {id:'n3', role:'sys', text:'田中先生がステータスを「AR中」に変更しました', ts:T(60)}],
