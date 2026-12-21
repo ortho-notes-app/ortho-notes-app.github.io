@@ -205,6 +205,7 @@ header .bell .bn{position:absolute;top:-5px;right:-6px;background:#ef4444;color:
 .edM{font-size:10.5px;color:var(--muted)}
 .delB{font-style:italic;color:#94a3b8!important;background:#f8fafc!important;border:1px dashed #cbd5e1!important}
 .cmt .delB{background:none!important;border:none!important}
+.rnote{font-size:10.5px;font-weight:400;color:#6b7280;margin-left:8px}
 /* chat */
 .chat{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
 .chat .chd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--navy)}
@@ -981,17 +982,18 @@ async function setDeskNotif(v){
 /* --- 指導記録（印刷・PDF保存） --- */
 function recEntries(c, from, to){
   const in_ = t => (!from || t >= from) && (!to || t < to), out = [];
-  (S.msgs[c.id] || []).forEach(m => { if (in_(m.ts)) out.push({ts:m.ts, kind:m.role === 'sys' ? 'sys' : 'msg', who:m.role === 'sys' ? '' : m.name, text:m.text, imgs:(m.imgs || []).length}); });
+  // チャットで話した内容は入れない（提出・方針共有・ステータス変更などの出来事だけ残す）
+  (S.msgs[c.id] || []).forEach(m => { if (m.role === 'sys' && in_(m.ts) && !/の経過にコメントしました$/.test(m.text)) out.push({ts:m.ts, kind:'sys', who:'', text:m.text}); });
   (c.reports || []).forEach(r => { if (in_(r.ts || 0)) out.push({ts:r.ts || 0, kind:'rep', who:denName(c.dentist), text:`経過報告（${r.date.replace(/-/g, '/')}）${r.wireU || r.wireL ? ` 上 ${r.wireU || '—'} ／ 下 ${r.wireL || '—'}` : ''}\n${r.text || ''}`, imgs:r.photos.length});
-    (r.comments || []).forEach(x => { if (in_(x.ts)) out.push({ts:x.ts, kind:x.role === 'sup' ? 'guide' : 'cmt', who:x.name, text:`（${r.date.replace(/-/g, '/')}の経過へ）${x.text}`}); }); });
+    (r.comments || []).forEach(x => { if (in_(x.ts) && !x.deleted) out.push({ts:x.ts, kind:x.role === 'sup' ? 'guide' : 'cmt', who:x.name, text:`（${r.date.replace(/-/g, '/')}の経過へ）${x.text}`}); }); });
   return out.sort((a, b) => a.ts - b.ts);
 }
 function recCaseHtml(c, from, to){
-  const d = (c.dx || {}).shared, ent = recEntries(c, from, to), guide = ent.filter(e => e.kind === 'guide' || (e.kind === 'msg' && e.who === SUP_NAME)).length;
+  const d = (c.dx || {}).shared, ent = recEntries(c, from, to), guide = ent.filter(e => e.kind === 'guide').length;
   return `<section class="rc"><h2>${esc(pname(c))}<span>${esc(denName(c.dentist))}・${esc(phaseText(c))}${c.treatStartDate ? `・治療開始 ${esc(c.treatStartDate.replace(/-/g, '/'))}（${treatMonths(c).toFixed(1)}か月）` : ''}</span></h2>
     <table class="rkv"><tr><th>年齢・性別</th><td>${esc(c.info.age || '')}歳 ${esc(c.info.sex || '')}</td><th>提出日</th><td>${c.submittedAt ? fmtD(c.submittedAt) : '—'}</td></tr><tr><th>主訴</th><td colspan="3">${esc(c.info.cc || '')}</td></tr></table>
     ${d ? `<h3>診断・治療方針（${fmtD(c.dx.sharedAt)} 共有）</h3><table class="rkv">${DX_FIELDS.filter(([k]) => (d[k] || '').trim()).map(([k, n]) => `<tr><th>${esc(n)}</th><td colspan="3">${rich(d[k]).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>` : ''}
-    <h3>やり取りと指導の記録（${ent.length}件・うち監修医の指導 ${guide}件）</h3>
+    <h3>経過と指導の記録（${ent.length}件・うち監修医の指導 ${guide}件）<small class="rnote">チャットの内容は含みません</small></h3>
     ${ent.length ? `<table class="rlog">${ent.map(e => `<tr class="${e.kind}"><td class="t">${fmtD(e.ts)}<br>${fmtT(e.ts).split(' ').pop()}</td><td class="w">${esc(e.who) || '—'}</td><td>${rich(e.text).replace(/\n/g, '<br>')}${e.imgs ? `<span class="ri">［写真${e.imgs}枚］</span>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">この期間の記録はありません。</p>'}</section>`;
 }
 function openRecord(caseId){
@@ -1007,7 +1009,7 @@ function drawRecord(){
   pv.innerHTML = `<div class="pvBar noprint"><b>${title}</b><select onchange="REC.month=this.value;drawRecord()"><option value="">${R_.caseId ? '全期間' : '月を選ぶ'}</option>${R_.months.map(m => `<option value="${m}" ${m === R_.month ? 'selected' : ''}>${m.replace('-', '年')}月</option>`).join('')}</select>
       ${R_.caseId ? `<button onclick="REC.caseId=null;REC.month=REC.months[0]||'';drawRecord()">月次の記録（全症例）へ</button>` : ''}<span style="flex:1"></span><button class="primary" onclick="window.print()">印刷・PDFで保存</button><button onclick="$('#printView').remove()">閉じる</button></div>
     <div class="pvPage"><div class="rh"><div><div class="rt1">${title}</div><div class="muted">${R_.month ? R_.month.replace('-', '年') + '月分' : '全期間'}　作成：${esc(myName())}　${fmtD(Date.now())}</div></div><div class="rlogo">Ortho Notes Link</div></div>
-      ${!R_.caseId ? `<table class="rsum"><tr><th>患者</th><th>担当</th><th>ステータス</th><th>治療開始から</th><th>やり取り</th><th>指導</th></tr>${cases.map(c => { const e = recEntries(c, from, to); return `<tr><td>${esc(pname(c))}${c.info.pid ? `<small class="pidS">${esc(c.info.pid)}</small>` : ''}</td><td>${esc(denName(c.dentist))}</td><td>${esc(phaseText(c))}</td><td>${c.treatStartDate ? treatMonths(c).toFixed(1) + 'か月' : '—'}</td><td>${e.length}</td><td>${e.filter(x => x.kind === 'guide' || (x.kind === 'msg' && x.who === SUP_NAME)).length}</td></tr>`; }).join('') || '<tr><td colspan="6">この月の記録はありません</td></tr>'}</table>` : ''}
+      ${!R_.caseId ? `<table class="rsum"><tr><th>患者</th><th>担当</th><th>ステータス</th><th>治療開始から</th><th>記録</th><th>指導</th></tr>${cases.map(c => { const e = recEntries(c, from, to); return `<tr><td>${esc(pname(c))}${c.info.pid ? `<small class="pidS">${esc(c.info.pid)}</small>` : ''}</td><td>${esc(denName(c.dentist))}</td><td>${esc(phaseText(c))}</td><td>${c.treatStartDate ? treatMonths(c).toFixed(1) + 'か月' : '—'}</td><td>${e.length}</td><td>${e.filter(x => x.kind === 'guide').length}</td></tr>`; }).join('') || '<tr><td colspan="6">この月の記録はありません</td></tr>'}</table>` : ''}
       ${cases.map(c => recCaseHtml(c, from, to)).join('')}</div>`;
 }
 
