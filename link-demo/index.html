@@ -172,8 +172,8 @@ header .bell .bn{position:absolute;top:-5px;right:-6px;background:#ef4444;color:
 .rlog td{border-bottom:1px solid #e5e7eb;padding:4px 6px;vertical-align:top}.rlog td.t{white-space:nowrap;color:#475569;width:1%;font-size:11.5px}.rlog td.w{white-space:nowrap;width:1%;font-weight:600}
 .rlog tr.guide td,.rlog tr.msg td.w{}.rlog tr.guide td.w{color:var(--accent)}.rlog tr.sys td{color:#6b7280;font-size:11.5px}.ri{color:#6b7280;margin-left:6px;font-size:11px}
 @media print{body>*:not(#printView){display:none!important}#printView{position:static;background:#fff;overflow:visible}.noprint{display:none!important}.pvPage{margin:0;padding:0;width:auto}@page{size:A4;margin:12mm}}
-.warnIco{display:inline-flex;align-items:center;color:#d97706;cursor:pointer;vertical-align:middle;border-radius:4px}
-.warnIco.red{color:#dc2626}.warnIco:hover,.warnIco:focus{outline:2px solid #fde68a}
+.warnIco{display:inline-flex;align-items:center;color:var(--muted);cursor:pointer;border-radius:4px}
+.ci .warnIco{position:absolute;right:10px;bottom:9px}.warnIco:hover,.warnIco:focus{outline:2px solid #fde68a}
 #tipBox{position:fixed;z-index:80;display:none;background:#1e293b;color:#fff;font-size:12.5px;line-height:1.6;border-radius:8px;padding:8px 11px;white-space:pre-wrap;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}
 /* chat */
 .chat{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
@@ -367,8 +367,8 @@ function renderList(){
       <div class="row" style="gap:4px;margin-top:8px">${[['all', 'すべて'], ['todo', (seeAll() ? '要対応' : '提出・追加待ち') + (todoN ? ` ${todoN}` : '')], ['unread', '未読']].map(([k, t]) => `<button class="mini ${f === k ? 'primary' : ''}" onclick="UI.filter='${k}';renderList()">${t}</button>`).join('')}</div></div>
     <div class="items">${shown.length ? shown.map(c => { const u = unread(c), miss = missing(c).length;
       return `<div class="ci ${c.id === UI.caseId ? 'on' : ''}" onclick="openCase('${c.id}')"><div class="t">${esc(c.info.pid || '（ID未入力）')}${u ? `<span class="badge">${u}</span>` : ''}</div>
-        <div class="s">${phaseSel(c)}${seeAll() ? `<span>${esc(denName(c.dentist))}</span>` : ''}${c.info.age ? `<span>${esc(c.info.age)}歳</span>` : ''}${c.treatStartDate ? `<span class="lm">開始${treatMonths(c).toFixed(1)}か月</span>` : ''}${miss ? warnIco(c) : ''}</div>
-        <div class="s">${esc((c.info.cc || '').slice(0, 24))}</div></div>`; }).join('') : `<div class="empty">${seeAll() ? '提出された症例はまだありません。' : '「＋ 新しい症例」から提出できます。'}</div>`}</div>`;
+        <div class="s">${phaseSel(c)}${seeAll() ? `<span>${esc(denName(c.dentist))}</span>` : ''}${c.info.age ? `<span>${esc(c.info.age)}歳</span>` : ''}${c.treatStartDate ? `<span class="lm">開始${treatMonths(c).toFixed(1)}か月</span>` : ''}</div>
+        <div class="s">${esc((c.info.cc || '').slice(0, 24))}</div>${miss ? warnIco(c) : ''}</div>`; }).join('') : `<div class="empty">${seeAll() ? '提出された症例はまだありません。' : '「＋ 新しい症例」から提出できます。'}</div>`}</div>`;
 }
 function openCase(id){ UI.caseId = id; UI.setId = 'base'; const c = curCase(); UI.tab = (isDen() && ['draft', 'needmore'].includes(c.status)) ? 'data' : (isSup() && ['submitted', 'reviewing'].includes(c.status) ? 'data' : UI.tab || 'data'); UI.pend = []; UI.mpane = 'main'; render(); }
 
@@ -940,7 +940,7 @@ function dashboard(){
 /* --- 足りない資料のマーク（△に！）：カーソルを合わせる・押すと中身が出る --- */
 function warnIco(c){
   const m = missing(c), tip = `${c.status === 'draft' ? 'まだ入っていない資料' : '足りないまま提出された資料'}（${m.length}件）\n・${m.join('\n・')}${c.missingReason ? '\n\n理由：' + c.missingReason : ''}`;
-  return `<span class="warnIco ${c.status === 'draft' ? 'red' : ''}" data-tip="${esc(tip)}" tabindex="0" onclick="event.stopPropagation();tipToggle(this)" onmouseenter="tipShow(this)" onmouseleave="tipHide(this)" onfocus="tipShow(this)" onblur="tipHide(this,1)"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 2.8 22.6 21H1.4Z" fill="currentColor"/><rect x="11" y="9" width="2" height="6.5" rx="1" fill="#fff"/><circle cx="12" cy="18" r="1.25" fill="#fff"/></svg></span>`;
+  return `<span class="warnIco ${c.status === 'draft' ? 'red' : ''}" data-tip="${esc(tip)}" tabindex="0" onclick="event.stopPropagation();tipToggle(this)" onmouseenter="tipShow(this)" onmouseleave="tipHide(this)" onfocus="tipShow(this)" onblur="tipHide(this,1)"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 2.8 22.6 21H1.4Z" fill="currentColor"/><rect x="11" y="9" width="2" height="6.5" rx="1" fill="#fff"/><circle cx="12" cy="18" r="1.25" fill="#fff"/></svg></span>`;
 }
 let TIP_PIN = null;
 function tipBox(){ let t = $('#tipBox'); if (!t){ t = document.createElement('div'); t.id = 'tipBox'; document.body.appendChild(t); } return t; }
