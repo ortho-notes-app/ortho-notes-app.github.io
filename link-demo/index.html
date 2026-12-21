@@ -108,6 +108,12 @@ header .hbtn{background:transparent;border:1px solid rgba(255,255,255,.4);color:
 .pStrip div{flex:none;width:170px;text-align:center;font-size:12px}
 .pStrip img{width:170px;height:128px;object-fit:cover;border-radius:8px;cursor:zoom-in;display:block;background:#111}
 .pStrip b{display:block;margin-top:3px;color:var(--navy)}.pStrip span{color:var(--muted);font-size:11px}
+button.warnBtn{background:#d97706;border-color:#d97706}
+.missUl{margin:8px 0;padding-left:20px;color:#b91c1c;line-height:1.7}
+.tchip{display:inline-flex;align-items:center;gap:6px;background:#eef2ff;color:#3730a3;border-radius:10px;padding:3px 6px 3px 10px;font-size:13px}
+.tchip small{color:#6366f1;font-size:11px}
+.rep .mo.pre{background:#f1f5f9;color:#64748b}
+.lm{color:#3730a3;font-weight:700}
 /* chat */
 .chat{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
 .chat .chd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--navy)}
@@ -295,7 +301,7 @@ function renderList(){
       <div class="row" style="gap:4px;margin-top:8px">${[['all', 'すべて'], ['todo', (isSup() ? '要対応' : '提出・追加待ち') + (todoN ? ` ${todoN}` : '')], ['unread', '未読']].map(([k, t]) => `<button class="mini ${f === k ? 'primary' : ''}" onclick="UI.filter='${k}';renderList()">${t}</button>`).join('')}</div></div>
     <div class="items">${shown.length ? shown.map(c => { const u = unread(c), miss = missing(c).length;
       return `<div class="ci ${c.id === UI.caseId ? 'on' : ''}" onclick="openCase('${c.id}')"><div class="t">${esc(c.info.pid || '（ID未入力）')}${u ? `<span class="badge">${u}</span>` : ''}</div>
-        <div class="s">${phaseSel(c)}${isSup() ? `<span>${esc(denName(c.dentist))}</span>` : ''}${c.info.age ? `<span>${esc(c.info.age)}歳</span>` : ''}${miss && c.status === 'draft' ? `<span style="color:var(--bad)">不足 ${miss}</span>` : ''}</div>
+        <div class="s">${phaseSel(c)}${isSup() ? `<span>${esc(denName(c.dentist))}</span>` : ''}${c.info.age ? `<span>${esc(c.info.age)}歳</span>` : ''}${c.treatStartDate ? `<span class="lm">開始${treatMonths(c).toFixed(1)}か月</span>` : ''}${miss ? `<span style="color:${c.status === 'draft' ? 'var(--bad)' : '#b45309'}">${c.status === 'draft' ? '' : '⚠'}不足 ${miss}</span>` : ''}</div>
         <div class="s">${esc((c.info.cc || '').slice(0, 24))}</div></div>`; }).join('') : `<div class="empty">${isSup() ? '提出された症例はまだありません。' : '「＋ 新しい症例」から提出できます。'}</div>`}</div>`;
 }
 function openCase(id){ UI.caseId = id; const c = curCase(); UI.tab = (!isSup() && ['draft', 'needmore'].includes(c.status)) ? 'data' : (isSup() && ['submitted', 'reviewing'].includes(c.status) ? 'data' : UI.tab || 'data'); UI.pend = []; UI.mpane = 'main'; render(); }
@@ -306,7 +312,7 @@ function renderMain(){
       <p class="muted" style="max-width:520px;margin:12px auto;line-height:1.8">試し方：右上の「もう一方の役を別タブで開く」で、先生役と監修医役の画面を2つ並べてください。片方でチャットを送ったり提出したりすると、もう片方にすぐ反映されます。</p></div>`; return; }
   const tabs = [['data', '提出データ'], ['dx', '診断・治療方針'], ['progress', `経過${c.reports.length ? `（${c.reports.length}）` : ''}`]];
   el.innerHTML = `<div class="chead"><h2>${esc(c.info.pid || '（ID未入力）')}</h2>${phaseSel(c)}
-      <span class="muted">${esc(denName(c.dentist))}${c.submittedAt ? '・提出 ' + fmtD(c.submittedAt) : ''}</span><span style="flex:1"></span>${caseActions(c)}</div>
+      <span class="muted">${esc(denName(c.dentist))}${c.submittedAt ? '・提出 ' + fmtD(c.submittedAt) : ''}</span>${treatChip(c)}<span style="flex:1"></span>${caseActions(c)}</div>
     <div class="tabs">${tabs.map(([k, t]) => `<button class="${UI.tab === k ? 'on' : ''}" onclick="UI.tab='${k}';renderMain()">${t}</button>`).join('')}</div>
     <div id="tabBody">${UI.tab === 'data' ? tabData(c) : UI.tab === 'dx' ? tabDx(c) : tabProgress(c)}</div>`;
 }
@@ -316,7 +322,7 @@ function caseActions(c){
     if (['submitted', 'reviewing', 'needmore', 'shared', 'treating'].includes(c.status)) h += `<button onclick="askMore()">追加資料を依頼</button>`;
     return h;
   }
-  if (c.status === 'shared') return `<button class="primary" onclick="startTreat()">治療を開始した</button>`;
+  if (['shared', 'treating'].includes(c.status) && !c.treatStartDate) return `<button class="primary" onclick="startTreat()">▶ 治療開始</button>`;
   return '';
 }
 
@@ -325,12 +331,14 @@ function tabData(c){
   const edit = !isSup() && ['draft', 'needmore'].includes(c.status), miss = missing(c), tot = reqTotal(), req = c.requests || [];
   let h = '';
   if (!isSup() && c.status === 'needmore') h += `<div class="alert warn"><b>監修医から追加資料の依頼があります。</b><br>${req.map(k => esc(PHOTO_NAME[k] || k)).join('、')}${c.reqNote ? `<br>${esc(c.reqNote)}` : ''}<br>黄色の枠の資料を入れて「再提出」を押してください。</div>`;
+  if (isSup() && c.status !== 'draft' && miss.length) h += `<div class="alert warn"><b>⚠ 足りない資料があるまま提出されています（${miss.length}件）</b><br>${miss.map(esc).join('、')}${c.missingReason ? `<br>理由：${esc(c.missingReason)}` : ''}</div>`;
+  if (!isSup() && !['draft', 'needmore'].includes(c.status) && miss.length) h += `<div class="alert warn">足りない資料があるまま提出しています：${miss.map(esc).join('、')}</div>`;
   if (isSup() && c.status === 'needmore') h += `<div class="alert warn">追加資料を依頼中です：${req.map(k => esc(PHOTO_NAME[k] || k)).join('、')}</div>`;
   if (edit){
     h += `<div class="card submitBar"><div class="row" style="justify-content:space-between"><b>提出に必要な項目</b><span class="${miss.length ? '' : 'muted'}">${tot - miss.length} / ${tot}</span></div>
       <div class="prog"><div style="width:${(tot - miss.length) / tot * 100}%"></div></div>
-      ${miss.length ? `<div class="missList">足りないもの：${miss.map(esc).join('、')}</div>` : '<div style="color:var(--ok);font-size:13px">すべてそろいました。提出できます。</div>'}
-      <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="danger" onclick="delCase()">この症例を削除</button><button class="primary" ${miss.length ? 'disabled' : ''} onclick="submitCase()">${c.status === 'needmore' ? '再提出する' : '監修医に提出する'}</button></div></div>`;
+      ${miss.length ? `<div class="missList">⚠ 足りないもの：${miss.map(esc).join('、')}<br><span class="muted">やむを得ない場合は、足りないまま提出することもできます。</span></div>` : '<div style="color:var(--ok);font-size:13px">すべてそろいました。提出できます。</div>'}
+      <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="danger" onclick="delCase()">この症例を削除</button><button class="primary ${miss.length ? 'warnBtn' : ''}" onclick="submitCase()">${c.status === 'needmore' ? '再提出する' : '監修医に提出する'}</button></div></div>`;
   }
   h += `<div class="card"><h3>基本情報</h3>${edit ? `<div class="grid3">${TEXT_FIELDS.slice(0, 3).map(f => fieldHtml(c, f)).join('')}</div>${TEXT_FIELDS.slice(3).map(f => fieldHtml(c, f, true)).join('')}`
     : `<div class="kv">${TEXT_FIELDS.map(([k, n]) => `<div>${esc(n)}</div><div style="white-space:pre-wrap">${esc(c.info[k] || '—')}</div>`).join('')}</div>`}</div>`;
@@ -357,8 +365,8 @@ function updateProgress(){ // 入力中はカードの進捗だけ更新（フ�
   card.querySelector('.prog div').style.width = (tot - miss.length) / tot * 100 + '%';
   card.querySelector('.row span').textContent = `${tot - miss.length} / ${tot}`;
   const ml = card.querySelector('.missList') || card.querySelector('div[style*="--ok"]');
-  if (ml) ml.outerHTML = miss.length ? `<div class="missList">足りないもの：${miss.map(esc).join('、')}</div>` : '<div style="color:var(--ok);font-size:13px">すべてそろいました。提出できます。</div>';
-  card.querySelector('button.primary').disabled = !!miss.length; renderList();
+  if (ml) ml.outerHTML = miss.length ? `<div class="missList">⚠ 足りないもの：${miss.map(esc).join('、')}<br><span class="muted">やむを得ない場合は、足りないまま提出することもできます。</span></div>` : '<div style="color:var(--ok);font-size:13px">すべてそろいました。提出できます。</div>';
+  card.querySelector('button.primary').classList.toggle('warnBtn', !!miss.length); renderList();
 }
 /* 画像の取り込み：縮小して再エンコード（撮影情報・位置情報は消える） */
 async function toJpeg(file, max = 1600){
@@ -388,16 +396,60 @@ function newCase(){
   S.cases.push(c); S.msgs[c.id] = []; save(true); openCase(c.id);
 }
 function delCase(){ if (!confirm('この症例を削除しますか？')) return; S.deleted = [...(S.deleted || []), UI.caseId]; S.cases = S.cases.filter(x => x.id !== UI.caseId); delete S.msgs[UI.caseId]; UI.caseId = null; save(true); render(); }
-function submitCase(){
-  const c = curCase(); if (missing(c).length) return;
+function submitCase(force){
+  const c = curCase(), miss = missing(c);
+  if (miss.length && !force){
+    $('#modalIn').innerHTML = `<h3 style="margin-top:0;color:#b45309">⚠ 足りないものがあります</h3>
+      <div>次の項目がまだ入っていません。本当にこのまま提出しますか？</div>
+      <ul class="missUl">${miss.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
+      <label>足りない理由・補足（監修医に伝わります）</label><textarea id="missReason" placeholder="例：セファロは撮影できる設備がないため、パノラマのみです。">${esc(c.missingReason || '')}</textarea>
+      <div class="row" style="justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button onclick="closeModal()">戻って入れる</button><button class="primary warnBtn" onclick="c_missOk()">足りないまま提出する</button></div>`;
+    window.c_missOk = () => { c.missingReason = $('#missReason').value.trim(); closeModal(); submitCase(true); };
+    return openModal();
+  }
+  c.missingAtSubmit = miss; if (!miss.length) c.missingReason = '';
   const re = c.status === 'needmore';
   if (!re) c.submittedAt = now();
   c.requests = []; c.reqNote = '';
   autoPhase(c, re ? '診断待ち' : '相談待ち');
-  setStatus(c, re ? 'reviewing' : 'submitted', re ? `${myName()}が追加資料を再提出しました` : `${myName()}が症例を提出しました`);
+  setStatus(c, re ? 'reviewing' : 'submitted', (re ? `${myName()}が追加資料を再提出しました` : `${myName()}が症例を提出しました`) + (miss.length ? `（不足 ${miss.length}件）` : ''));
+  if (miss.length) (S.msgs[c.id] = S.msgs[c.id] || []).push({id:uid(), role:'den', name:myName(), text:`足りない資料があるまま提出しました。\n不足：${miss.join('、')}${c.missingReason ? '\n理由：' + c.missingReason : ''}`, ts:now() + 1});
   save(true); render();
 }
-function startTreat(){ const c = curCase(); autoPhase(c, 'Leveling中'); setStatus(c, 'treating', `${myName()}が治療を開始しました`); save(true); render(); }
+/* 治療開始：日付を記録すると、そこからの月数が自動で出る。間違えたら取り消せる */
+function treatMonths(c, to){ return c.treatStartDate ? monthsFrom(c.treatStartDate, to || new Date().toISOString().slice(0, 10)) : null; }
+function treatChip(c){
+  if (!c.treatStartDate) return '';
+  const m = treatMonths(c);
+  return `<span class="tchip" title="治療開始 ${esc(c.treatStartDate.replace(/-/g, '/'))}">治療開始から <b>${m < 1 ? Math.round(m * 30.44) + '日' : m.toFixed(1) + 'か月'}</b><small>（${esc(c.treatStartDate.replace(/-/g, '/'))}〜）</small>
+    ${isSup() ? '' : `<button class="mini" title="開始日を直す" onclick="startTreat(true)">日付</button><button class="mini danger" onclick="undoTreat()">取り消す</button>`}</span>`;
+}
+function startTreat(edit){
+  const c = curCase(), today = new Date().toISOString().slice(0, 10);
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">${edit ? '治療開始日を直す' : '治療を開始する'}</h3>
+    <div class="muted">装置を付けた日（動的治療を始めた日）を選んでください。ここから何か月たったかが自動で表示されます。</div>
+    <label>治療開始日</label><input type="date" id="tsDate" value="${esc(c.treatStartDate || today)}" max="${today}">
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="closeModal()">やめる</button><button class="primary" onclick="doStartTreat(${edit ? 1 : 0})">${edit ? '直す' : '治療開始'}</button></div>`;
+  openModal();
+}
+function doStartTreat(edit){
+  const c = curCase(), d = $('#tsDate').value; if (!d) return;
+  c.prevPhase = edit ? c.prevPhase : c.phase; c.treatStartDate = d;
+  if (!edit) autoPhase(c, 'Leveling中');
+  setStatus(c, 'treating', edit ? `${myName()}が治療開始日を ${d.replace(/-/g, '/')} に直しました` : `${myName()}が治療を開始しました（${d.replace(/-/g, '/')}）`);
+  closeModal(); save(true); render();
+}
+function undoTreat(){
+  const c = curCase();
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">治療開始を取り消しますか？</h3>
+    <div>治療開始日（${esc(c.treatStartDate.replace(/-/g, '/'))}）を消して、「治療開始待ち」に戻します。送った経過報告やコメントは消えません。</div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="closeModal()">やめる</button><button class="primary danger" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="doUndoTreat()">取り消す</button></div>`;
+  openModal();
+}
+function doUndoTreat(){
+  const c = curCase(); c.treatStartDate = ''; c.phase = c.prevPhase && PHASES.indexOf(c.prevPhase) < 3 ? c.prevPhase : '治療開始待ち';
+  setStatus(c, 'shared', `${myName()}が治療開始を取り消しました`); closeModal(); save(true); render();
+}
 
 /* --- 追加資料の依頼（監修医） --- */
 function askMore(){
@@ -440,7 +492,7 @@ function shareDx(){
 }
 
 /* --- 経過 --- */
-function treatStart(c){ const ds = (c.reports || []).map(r => r.date).sort(); return ds[0] || ''; }
+function treatStart(c){ if (c.treatStartDate) return c.treatStartDate; const ds = (c.reports || []).map(r => r.date).sort(); return ds[0] || ''; }
 const monthsFrom = (a, b) => a && b ? Math.max(0, (new Date(b) - new Date(a)) / (30.44 * 864e5)) : null;
 function tabProgress(c){
   const canAdd = !isSup() && ['shared', 'treating'].includes(c.status), reps = c.reports.slice().sort((a, b) => b.date.localeCompare(a.date)), st = treatStart(c);
@@ -455,7 +507,7 @@ function tabProgress(c){
   const firsts = c.reports.slice().sort((a, b) => a.date.localeCompare(b.date)).filter(r => r.photos.length);
   const strip = firsts.length > 1 ? `<div class="card"><h3>経過写真を並べて見る</h3><div class="pStrip">${(c.photos.iF ? [{date:c.submittedAt ? new Date(c.submittedAt).toISOString().slice(0, 10) : '', lab:'初診', src:c.photos.iF}] : []).concat(firsts.map(r => ({date:r.date, lab:st ? (monthsFrom(st, r.date) < 0.3 ? '装置装着' : monthsFrom(st, r.date).toFixed(1) + 'か月') : '', src:r.photos[0]}))).map(x => `<div><img src="${x.src}" onclick="lightbox(this.src)"><b>${esc(x.lab)}</b><span>${esc((x.date || '').replace(/-/g, '/'))}</span></div>`).join('')}</div></div>` : '';
   const list = reps.length ? reps.map(r => { const m = monthsFrom(st, r.date), cm = r.comments || [];
-    return `<div class="rep" id="rep_${r.id}"><div class="repH"><span class="rt">${esc(r.date.replace(/-/g, '/'))}</span>${m != null ? `<span class="mo">${m < 0.3 ? '装置装着' : m.toFixed(1) + 'か月'}</span>` : ''}
+    return `<div class="rep" id="rep_${r.id}"><div class="repH"><span class="rt">${esc(r.date.replace(/-/g, '/'))}</span>${st && r.date < st ? '<span class="mo pre">開始前</span>' : m != null ? `<span class="mo">${m < 0.3 ? '装置装着' : m.toFixed(1) + 'か月'}</span>` : ''}
         ${r.wireU ? `<span class="wchip">上 ${esc(r.wireU)}</span>` : ''}${r.wireL ? `<span class="wchip">下 ${esc(r.wireL)}</span>` : ''}<span style="flex:1"></span><span class="muted" style="font-size:12px">${esc(denName(c.dentist))}</span>
         ${!isSup() ? `<button class="mini danger" title="この報告を削除" onclick="rpDel('${r.id}')">削除</button>` : ''}</div>
       ${r.text ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(r.text)}</div>` : ''}${r.photos.length ? `<div class="thumbs">${r.photos.map((p, i) => `<img src="${p}" onclick="lightbox(this.src)">`).join('')}</div>` : ''}
@@ -477,7 +529,7 @@ async function rpPick(){ const fs = await pickFiles(true); for (const f of fs){ 
 function rpSend(){
   const c = curCase(), text = $('#rpText').value.trim(), date = $('#rpDate').value; if (!text && !RP.length) return alert('内容か写真を入れてください');
   c.reports.push({id:uid(), date, text, wireU:$('#rpWU').value.trim(), wireL:$('#rpWL').value.trim(), photos:RP.slice(), comments:[], ts:now()}); RP = [];
-  if (c.status === 'shared'){ c.status = 'treating'; autoPhase(c, 'Leveling中'); }
+  if (c.status === 'shared' && !c.treatStartDate){ c.treatStartDate = date; c.status = 'treating'; autoPhase(c, 'Leveling中'); addSys(c, `治療開始日を ${date.replace(/-/g, '/')} にしました（最初の経過報告の日）`); }
   addSys(c, `${myName()}が経過報告（${date.replace(/-/g, '/')}）を送りました`); c.updated = now(); save(true); render();
 }
 
@@ -547,7 +599,7 @@ function seed(){
   c1.phase = '治療開始待ち';
   const D = n => new Date(t - n * 864e5).toISOString().slice(0, 10), T = n => t - n * 864e5;
   const c4 = {id:'demo4', dentist:'tanaka', status:'treating', phase:'AR中', info:{pid:'T-0088', age:'19', sex:'女性', cc:'八重歯と口元の突出', history:'特記事項なし', habits:'', question:'抜歯症例の進め方を相談したいです。'},
-    photos:Object.assign(allPhotos(), {iF:fakeIo({t:'初診'}, 1)}), dx:{}, requests:[], created:T(250), submittedAt:T(245), updated:T(2)};
+    photos:Object.assign(allPhotos(), {iF:fakeIo({t:'初診'}, 1)}), dx:{}, requests:[], created:T(250), submittedAt:T(245), updated:T(2), treatStartDate:D(215)};
   c4.dx = {name:'上下顎前突を伴う叢生（Angle I級）', problems:'上顎犬歯低位唇側転位\n上下顎前歯の唇側傾斜', extraction:'上下顎左右第一小臼歯', plan1:'上下4番抜歯、マルチブラケット装置、TADで最大固定', plan2:'', appliance:'マルチブラケット装置、TAD', period:'約2年', notes:'犬歯の牽引は軽い力で。TAD埋入前に一度相談してください。'};
   c4.dx.shared = Object.assign({}, c4.dx); c4.dx.sharedAt = T(238);
   c4.reports = [
