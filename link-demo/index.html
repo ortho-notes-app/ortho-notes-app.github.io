@@ -171,7 +171,7 @@ header .bell .bn{position:absolute;top:-5px;right:-6px;background:#ef4444;color:
 .rc h3{font-size:13px;margin:10px 0 2px;color:var(--navy)}
 .rlog td{border-bottom:1px solid #e5e7eb;padding:4px 6px;vertical-align:top}.rlog td.t{white-space:nowrap;color:#475569;width:1%;font-size:11.5px}.rlog td.w{white-space:nowrap;width:1%;font-weight:600}
 .rlog tr.guide td,.rlog tr.msg td.w{}.rlog tr.guide td.w{color:var(--accent)}.rlog tr.sys td{color:#6b7280;font-size:11.5px}.ri{color:#6b7280;margin-left:6px;font-size:11px}
-@media print{body>*:not(#printView){display:none!important}#printView{position:static;background:#fff;overflow:visible}.noprint{display:none!important}.pvPage{margin:0;padding:0;width:auto}@page{size:A4;margin:12mm}}
+@media print{html,body{background:#fff!important;height:auto!important}body>*:not(#printView){display:none!important}#printView{position:static;background:#fff;overflow:visible}.noprint{display:none!important}.pvPage{margin:0;padding:0;width:auto}@page{size:A4;margin:12mm}}
 .warnIco{display:inline-flex;align-items:center;color:var(--muted);cursor:pointer;border-radius:4px}
 .ci .warnIco{position:absolute;right:10px;bottom:9px}.warnIco:hover,.warnIco:focus{outline:2px solid #fde68a}
 #tipBox{position:fixed;z-index:80;display:none;background:#1e293b;color:#fff;font-size:12.5px;line-height:1.6;border-radius:8px;padding:8px 11px;white-space:pre-wrap;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}
@@ -181,6 +181,23 @@ header .bell .bn{position:absolute;top:-5px;right:-6px;background:#ef4444;color:
 .qbox input:placeholder-shown+.qx{display:none}.qbox .qx{border:none;background:none;padding:0 2px;font-size:15px;color:var(--muted)}
 .denSel{width:auto;flex:1;padding:4px 6px;font-size:12.5px}
 .lgrp{position:sticky;top:0;z-index:1;background:#f1f5f9;font-size:12px;font-weight:700;color:var(--navy);padding:5px 12px;border-bottom:1px solid var(--line)}.lgrp span{font-weight:400;color:var(--muted);margin-left:6px}
+.docPg{min-height:297mm;padding:12mm 14mm;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;color:#1e293b}
+.dh{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.5px solid #1e2a78;padding-bottom:4px;font-size:11px;color:#475569}.dh .dcl{font-size:15px;font-weight:700;color:#1e2a78;letter-spacing:2px}
+.dt{font-size:21px;color:#1e2a78;margin:14px 0 10px;letter-spacing:1px}
+.dpat{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:4px;padding:8px 10px;margin-bottom:8px}.dpat small{display:block;font-size:9.5px;color:#64748b}.dpat b{font-size:13px}
+.dsec{font-size:14px;font-weight:700;color:#1e2a78;border-bottom:1px solid #cbd5e1;padding-bottom:2px;margin:12px 0 6px}
+.dp{margin:4px 0;font-size:12.5px;line-height:1.8}
+.dg1,.dg2,.dg3{display:grid;gap:5mm;margin-bottom:4mm}.dg2{grid-template-columns:1fr 1fr}.dg3{grid-template-columns:1fr 1fr 1fr}
+.docPg figure{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f8fafc;border-radius:3px;overflow:hidden}
+.docPg figure img{max-width:100%;max-height:calc(100% - 16px);object-fit:contain;flex:1;min-height:0}
+.docPg figcaption{font-size:10px;color:#475569;padding:2px 0}
+.docPg figure.none{border:1px dashed #cbd5e1;color:#94a3b8;font-size:10.5px}
+.dul{margin:4px 0 6px;padding-left:20px;line-height:1.9;font-size:12.5px}.dul.small{font-size:11px;line-height:1.75}
+.dbox{border:1px solid #cbd5e1;border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:12.5px;line-height:1.8}.dbox.rec{border:2px solid #1e2a78;background:#f8faff}.dbt{font-weight:700;color:#1e2a78;margin-bottom:2px}
+.dkv{width:100%;border-collapse:collapse;font-size:12.5px;margin:4px 0}.dkv th{width:28%;text-align:left;background:#f1f5f9;padding:5px 8px;border:1px solid #cbd5e1;font-weight:600}.dkv td{padding:5px 8px;border:1px solid #cbd5e1}
+.dsign{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px;margin-top:16px;font-size:11px}.dsign div{border-bottom:1px solid #475569;padding:16px 2px 3px}
+.docPg .pal{font-family:system-ui,sans-serif}
+@media print{.docPg{min-height:auto;padding:0;page-break-after:always;break-after:page}.docPg:last-child{page-break-after:auto}.pvPage.docPg{margin:0}}
 /* chat */
 .chat{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
 .chat .chd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--navy)}
@@ -413,15 +430,16 @@ function renderMain(){
     <div id="tabBody">${UI.tab === 'data' ? tabData(c) : UI.tab === 'dx' ? tabDx(c) : tabProgress(c)}</div>`;
 }
 function caseActions(c){
-  if (isDir()) return c.status !== 'draft' ? `<button onclick="openRecord('${c.id}')">📄 指導記録</button>` : '';
+  const docBtn = c.status !== 'draft' ? `<button onclick="openDoc('${c.id}')">📑 説明資料（PDF）</button>` : '';
+  if (isDir()) return c.status !== 'draft' ? docBtn + `<button onclick="openRecord('${c.id}')">📄 指導記録</button>` : '';
   if (isSup()){
-    let h = c.status !== 'draft' ? `<button onclick="openRecord('${c.id}')">📄 指導記録</button>` : '';
+    let h = docBtn + (c.status !== 'draft' ? `<button onclick="openRecord('${c.id}')">📄 指導記録</button>` : '');
     if (c.status !== 'draft') h += `<button onclick="dlAll()" title="写真・レントゲン・その他の写真・3Dデータ・基本情報をZIPでまとめて">↓ まとめてダウンロード</button>`;
     if (['submitted', 'reviewing', 'needmore', 'shared', 'treating'].includes(c.status)) h += `<button onclick="askMore()">追加資料を依頼</button>`;
     return h;
   }
-  if (['shared', 'treating'].includes(c.status) && !c.treatStartDate) return `<button class="primary" onclick="startTreat()">▶ 治療開始</button>`;
-  return '';
+  if (['shared', 'treating'].includes(c.status) && !c.treatStartDate) return docBtn + `<button class="primary" onclick="startTreat()">▶ 治療開始</button>`;
+  return docBtn;
 }
 
 /* --- 提出データ：時点ごとのタブ（初診時・治療開始〇か月など） --- */
@@ -952,9 +970,63 @@ function drawRecord(){
   const title = R_.caseId ? `指導記録　${esc(cases[0].info.pid || '')}` : `月次の指導記録　${R_.month ? R_.month.replace('-', '年') + '月' : ''}`;
   pv.innerHTML = `<div class="pvBar noprint"><b>${title}</b><select onchange="REC.month=this.value;drawRecord()"><option value="">${R_.caseId ? '全期間' : '月を選ぶ'}</option>${R_.months.map(m => `<option value="${m}" ${m === R_.month ? 'selected' : ''}>${m.replace('-', '年')}月</option>`).join('')}</select>
       ${R_.caseId ? `<button onclick="REC.caseId=null;REC.month=REC.months[0]||'';drawRecord()">月次の記録（全症例）へ</button>` : ''}<span style="flex:1"></span><button class="primary" onclick="window.print()">印刷・PDFで保存</button><button onclick="$('#printView').remove()">閉じる</button></div>
-    <div class="pvPage"><header class="rh"><div><div class="rt1">${title}</div><div class="muted">${R_.month ? R_.month.replace('-', '年') + '月分' : '全期間'}　作成：${esc(myName())}　${fmtD(Date.now())}</div></div><div class="rlogo">Ortho Notes Link</div></header>
+    <div class="pvPage"><div class="rh"><div><div class="rt1">${title}</div><div class="muted">${R_.month ? R_.month.replace('-', '年') + '月分' : '全期間'}　作成：${esc(myName())}　${fmtD(Date.now())}</div></div><div class="rlogo">Ortho Notes Link</div></div>
       ${!R_.caseId ? `<table class="rsum"><tr><th>患者</th><th>担当</th><th>ステータス</th><th>治療開始から</th><th>やり取り</th><th>指導</th></tr>${cases.map(c => { const e = recEntries(c, from, to); return `<tr><td>${esc(pname(c))}${c.info.pid ? `<small class="pidS">${esc(c.info.pid)}</small>` : ''}</td><td>${esc(denName(c.dentist))}</td><td>${esc(phaseText(c))}</td><td>${c.treatStartDate ? treatMonths(c).toFixed(1) + 'か月' : '—'}</td><td>${e.length}</td><td>${e.filter(x => x.kind === 'guide' || (x.kind === 'msg' && x.who === SUP_NAME)).length}</td></tr>`; }).join('') || '<tr><td colspan="6">この月の記録はありません</td></tr>'}</table>` : ''}
       ${cases.map(c => recCaseHtml(c, from, to)).join('')}</div>`;
+}
+
+/* --- 患者さん向けの説明資料（Ortho Notesの説明資料と同じ形・印刷・PDF保存） --- */
+const DOC_NOTES = ['歯ぐきが下がったり、歯と歯の間に小さなすき間（ブラックトライアングル）ができることがあります。',
+  '装置のまわりは汚れがたまりやすく、むし歯や歯肉炎になりやすくなります。毎日ていねいに歯みがきをしてください。',
+  'まれに、歯の根が短くなる（歯根吸収）ことがあります。',
+  '治療期間は目安です。歯の動き方や通院の状況によって前後します。',
+  '治療が終わった後は、歯が元に戻らないように保定装置（リテーナー）を使っていただく必要があります。',
+  '装置が外れた・痛みが強いなど、困ったことがあれば、次の予約を待たずにクリニックへご連絡ください。'];
+let DOC = null;
+function openDoc(caseId){ const c = S.cases.find(x => x.id === caseId); DOC = {caseId, set:'base', opt:{photo:1, xray:1, extra:1, poly:1, plan2:1, notes:1}, clinic:S.clinicName || 'デモ歯科クリニック'}; drawDoc(); }
+function drawDoc(){
+  const c = S.cases.find(x => x.id === DOC.caseId), d = c.dx || {}, sv = isSup() ? d : (d.shared || {}), O = DOC.opt;
+  const P = DOC.set === 'base' ? c : (c.sets || []).find(x => x.id === DOC.set) || c, ph = P.photos || {};
+  const pDate = P === c ? (c.submittedAt ? fmtD(c.submittedAt) : '') : (P.date || '').replace(/-/g, '/');
+  const img = (k, cap, h) => ph[k] ? `<figure style="height:${h}mm"><img src="${ph[k]}"><figcaption>${cap}</figcaption></figure>` : `<figure class="none" style="height:${h}mm"><div>${cap}</div></figure>`;
+  const head = (sub) => `<div class="dh"><span class="dcl">${esc(DOC.clinic)}</span><span>${fmtD(Date.now())} 作成</span></div>${sub ? `<div class="dsub">${sub}</div>` : ''}`;
+  const pages = [];
+  // 1ページ目：表紙＋顔・口の中
+  pages.push(`${head()}<h1 class="dt">矯正治療　検査結果と治療方針のご説明</h1>
+    <div class="dpat"><div><small>患者さま</small><b>${esc(c.info.name || '')} 様</b></div><div><small>検査日</small><b>${esc(pDate)}</b></div><div><small>担当医</small><b>${esc(denName(c.dentist))}</b></div><div><small>矯正監修</small><b>${esc(SUP_NAME)}</b></div></div>
+    ${c.info.cc ? `<div class="dsec">ご相談の内容</div><p class="dp">${esc(c.info.cc)}</p>` : ''}
+    ${O.photo ? `<div class="dsec">お顔とお口の中の写真${P === c ? '' : `（${esc(setLabel(c, P))}）`}</div>
+      <div class="dg3">${img('fF', '正面', 52)}${img('fS', '横顔', 52)}${img('fSm', '笑顔', 52)}</div>
+      <div class="dg3">${img('iR', '右側', 38)}${img('iF', '正面', 38)}${img('iL', '左側', 38)}</div>
+      <div class="dg2">${img('iU', '上の歯（かみ合わせの面）', 42)}${img('iLo', '下の歯（かみ合わせの面）', 42)}</div>` : ''}`);
+  // 2ページ目：レントゲン・その他
+  const ex = P.extras || [];
+  if ((O.xray && (ph.pano || ph.ceph || ph.cephPA)) || (O.extra && ex.length)) pages.push(`${head()}
+    ${O.xray && (ph.pano || ph.ceph || ph.cephPA) ? `<div class="dsec">レントゲン写真</div>${ph.pano ? `<div class="dg1">${img('pano', 'パノラマ（歯全体）', 80)}</div>` : ''}<div class="dg2">${ph.ceph ? img('ceph', 'セファロ（横顔の骨格）', 80) : ''}${ph.cephPA ? img('cephPA', 'セファロ（正面）', 80) : ''}</div>` : ''}
+    ${O.extra && ex.length ? `<div class="dsec">その他の写真</div><div class="dg3">${ex.slice(0, 6).map(x => `<figure style="height:44mm"><img src="${x.src}"><figcaption>${esc(x.cap || '')}</figcaption></figure>`).join('')}</div>` : ''}`);
+  // 3ページ目：分析（ポリゴンなど）
+  const imgs = (sv.att || []).filter(a => a.kind === 'img');
+  if (O.poly && imgs.length) pages.push(`${head()}<div class="dsec">分析の結果</div><p class="dp muted">レントゲンをもとに、骨格や歯の傾きを平均的な値と比べた図です。</p>
+    ${imgs.map(a => `<div class="dg1"><figure style="height:${imgs.length > 1 ? 105 : 200}mm"><img src="${a.src}"><figcaption>${esc(a.title || '')}</figcaption></figure></div>`).join('')}`);
+  // 4ページ目：診断と治療方針
+  const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const box = (t, v, cls) => v && v.trim() ? `<div class="dbox ${cls || ''}"><div class="dbt">${t}</div>${lines(v).map(l => `<div>${rich(l)}</div>`).join('')}</div>` : '';
+  pages.push(`${head()}<div class="dsec">診断</div>
+    ${sv.name ? `<p class="dp"><b>${esc(sv.name)}</b></p>` : ''}${lines(sv.problems).length ? `<ul class="dul">${lines(sv.problems).map(l => `<li>${rich(l)}</li>`).join('')}</ul>` : ''}
+    <div class="dsec">治療の方針</div>
+    ${box('第1案（おすすめ）', sv.plan1, 'rec')}${O.plan2 ? box('第2案', sv.plan2) : ''}
+    <table class="dkv">${sv.extraction ? `<tr><th>抜歯</th><td>${rich(sv.extraction)}</td></tr>` : ''}${sv.appliance ? `<tr><th>使用する装置</th><td>${rich(sv.appliance)}</td></tr>` : ''}${sv.period ? `<tr><th>治療期間の目安</th><td>${rich(sv.period)}</td></tr>` : ''}</table>
+    ${O.notes ? `<div class="dsec">矯正治療を受けるにあたって</div><ul class="dul small">${DOC_NOTES.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
+    <div class="dsign"><div>説明日　　　年　　月　　日</div><div>説明者</div><div>患者さま（保護者）署名</div></div>`);
+  let pv = $('#printView'); if (!pv){ pv = document.createElement('div'); pv.id = 'printView'; document.body.appendChild(pv); }
+  const noDx = !sv.plan1 && !sv.name;
+  pv.innerHTML = `<div class="pvBar noprint"><b>説明資料　${esc(c.info.name || '')} 様</b>
+      <input style="width:180px" value="${esc(DOC.clinic)}" title="医院名" oninput="DOC.clinic=this.value;S.clinicName=this.value;save();clearTimeout(window._dT);window._dT=setTimeout(drawDoc,500)">
+      <select onchange="DOC.set=this.value;drawDoc()">${[['base', '初診時の写真'], ...sortedSets(c).map(x => [x.id, setLabel(c, x) + 'の写真'])].map(([v, t]) => `<option value="${v}" ${DOC.set === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+      ${[['photo', '写真'], ['xray', 'レントゲン'], ['extra', 'その他の写真'], ['poly', '分析図'], ['plan2', '第2案'], ['notes', '注意事項']].map(([k, t]) => `<label class="chk" style="margin:0"><input type="checkbox" ${O[k] ? 'checked' : ''} onchange="DOC.opt.${k}=this.checked?1:0;drawDoc()">${t}</label>`).join('')}
+      <span style="flex:1"></span><button class="primary" onclick="window.print()">印刷・PDFで保存</button><button onclick="$('#printView').remove()">閉じる</button></div>
+    ${noDx ? `<div class="alert warn noprint" style="max-width:210mm;margin:12px auto 0">${isSup() ? '診断・治療方針がまだ入っていません。「診断・治療方針」タブで書くと、ここに反映されます。' : '監修医の診断・治療方針がまだ共有されていません。共有されると、ここに反映されます。'}</div>` : isSup() && d.sharedAt && JSON.stringify(DX_FIELDS.map(([k]) => d[k] || '')) !== JSON.stringify(DX_FIELDS.map(([k]) => (d.shared || {})[k] || '')) ? `<div class="alert info noprint" style="max-width:210mm;margin:12px auto 0">先生に共有していない変更も含めて表示しています。</div>` : ''}
+    ${pages.map(pg => `<div class="pvPage docPg">${pg}</div>`).join('')}`;
 }
 
 /* --- ダッシュボード（監修医・院長：症例を選んでいないとき） --- */
