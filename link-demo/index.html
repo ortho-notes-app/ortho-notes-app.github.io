@@ -222,6 +222,22 @@ header .bell .bn{position:absolute;top:-5px;right:-6px;background:#ef4444;color:
 .rxChips button.mine{background:#e8efff;border-color:var(--accent)}
 .rxChips button b{font-size:11px;color:#475569}
 .slots.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.thW{position:relative;display:inline-block}
+.annB{position:absolute;top:4px;right:4px;width:26px;height:26px;padding:0;border-radius:50%;background:rgba(255,255,255,.92);font-size:13px;color:var(--accent);opacity:0;transition:opacity .15s}
+.annB.x{right:34px;color:var(--bad)}
+.thW:hover .annB{opacity:1}@media (hover:none){.annB{opacity:.9}}
+.annTag{position:absolute;left:4px;bottom:4px;font-size:10px;background:rgba(239,68,68,.9);color:#fff;border-radius:6px;padding:0 5px}
+#modal.annM .in{max-width:min(1300px,98vw)}
+.ann{display:flex;flex-direction:column;gap:8px;height:min(94vh,960px)}
+.annBar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;background:#fff;border-radius:10px;padding:6px 8px}
+.annBar button{padding:4px 9px;min-width:34px}
+.annBar .tl{font-size:16px;font-weight:700}.annBar .tl.on,.annBar .wd.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.annBar .cl{width:24px;min-width:24px;height:24px;border-radius:50%;padding:0;border:2px solid #e2e8f0}.annBar .cl.on{outline:3px solid var(--accent);outline-offset:1px}
+.annBar .sep{width:1px;height:22px;background:#e2e8f0;margin:0 4px}
+.annStage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center}
+#annCv{touch-action:none;cursor:crosshair;border-radius:6px;background:#000}
+.annTxt{position:absolute;width:220px;padding:4px 8px;font-weight:700;font-size:16px;border:2px solid var(--accent);background:rgba(255,255,255,.95);z-index:2}
+.annHint{font-size:12px;color:#cbd5e1;text-align:center}
 /* chat */
 .chat{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
 .chat .chd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--navy);text-align:center}
@@ -303,7 +319,7 @@ header .narT{display:none}
   <div class="pane chat" id="chatPane"></div>
 </div>
 <div class="mnav" id="mnav"></div>
-<div id="modal" onclick="if(event.target===this)closeModal()"><div class="in" id="modalIn"></div></div>
+<div id="modal" onclick="if(event.target===this&&!ANN)closeModal()"><div class="in" id="modalIn"></div></div>
 
 <script>
 'use strict';
@@ -850,7 +866,7 @@ function tabProgress(c){
     return `<div class="rep" id="rep_${r.id}"><div class="repH"><span class="rt">${esc(r.date.replace(/-/g, '/'))}</span>${st && r.date < st ? '<span class="mo pre">開始前</span>' : m != null ? `<span class="mo">${m < 0.3 ? '装置装着' : m.toFixed(1) + 'か月'}</span>` : ''}
         ${r.wireU ? `<span class="wchip">上 ${esc(r.wireU)}</span>` : ''}${r.wireL ? `<span class="wchip">下 ${esc(r.wireL)}</span>` : ''}<span style="flex:1"></span><span class="muted" style="font-size:12px">${esc(denName(c.dentist))}</span>
         ${isDen() ? `<button class="mini danger" title="この報告を削除" onclick="rpDel('${r.id}')">削除</button>` : ''}</div>
-      ${r.text ? `<div style="white-space:pre-wrap;margin-top:4px">${rich(r.text)}</div>` : ''}${r.photos.length ? `<div class="thumbs">${r.photos.map((p, i) => `<img src="${p}" onclick="lightbox(this.src)">`).join('')}</div>` : ''}
+      ${r.text ? `<div style="white-space:pre-wrap;margin-top:4px">${rich(r.text)}</div>` : ''}${r.photos.length ? `<div class="thumbs">${r.photos.map((p, i) => `<span class="thW"><img src="${p}" onclick="lightbox(this.src)">${isDir() ? '' : `<button class="annB" title="線・丸・文字を書き込む" onclick="annRep('${r.id}',${i})">✎</button>`}${(r.annBy || {})[i] ? `<span class="annTag" title="書き込み：${esc(r.annBy[i].by)} ${fmtT(r.annBy[i].ts)}">✎ ${esc(r.annBy[i].by)}</span>` : ''}</span>`).join('')}</div>` : ''}
       <div class="cmts">${cm.map(x => `<div class="cmt ${x.role}"><b>${esc(x.name)}</b><span class="muted">${fmtT(x.ts)}</span>${x.editedAt && !x.deleted ? '<span class="edM">（編集済み）</span>' : ''}${isMine(x) && seenBy(c, x.ts) ? '<span class="rd">既読</span>' : ''}${isMine(x) && !x.deleted && canFix(x) ? `<span class="fixOps"><button onclick="fixMsg('c','${x.id}','${r.id}')">編集</button><button onclick="delMsg('c','${x.id}','${r.id}')">削除</button><span class="fixLeft">${fixLeft(x)}</span></span>` : ''}<div class="${x.deleted ? 'delB' : ''}">${x.deleted ? 'コメントは削除されました' : rich(x.text)}</div></div>`).join('')}
         ${isDir() ? '' : `<div class="cmtIn"><input placeholder="${isSup() ? 'この経過にコメント・指導' : 'この経過にコメント'}（Enterで送信）" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();addCmt('${r.id}',this)}"><button class="mini palB" title="歯式を入れる" onclick="openPal(this.previousElementSibling)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button><button class="mini" onclick="addCmt('${r.id}',this.parentNode.querySelector('input'))">送信</button></div>`}</div></div>`; }).join('')
     : `<div class="muted">${canAdd ? 'まだ経過報告はありません。来院ごとに送ってください。' : '方針が共有されて治療が始まると、先生から経過報告が届きます。'}</div>`;
@@ -865,10 +881,11 @@ function addCmt(rid, inp){
 }
 function rpDel(id){ if (!confirm('この経過報告を削除しますか？')) return; const c = curCase(); c.reports = c.reports.filter(r => r.id !== id); c.updated = now(); save(true); renderMain(); }
 let RP = [];
-async function rpPick(){ const fs = await pickFiles(true); for (const f of fs){ try { RP.push(await toJpeg(f, 1400)); } catch(e){} } $('#rpThumbs').innerHTML = RP.map(p => `<img src="${p}">`).join(''); }
+function rpDraw(){ $('#rpThumbs').innerHTML = RP.map((p, i) => `<span class="thW"><img src="${p}" onclick="lightbox(this.src)"><button class="annB" title="線・丸・文字を書き込む" onclick="annRP(${i})">✎</button><button class="annB x" title="外す" onclick="RP.splice(${i},1);rpDraw()">×</button></span>`).join(''); }
+async function rpPick(){ const fs = await pickFiles(true); for (const f of fs){ try { RP.push(await toJpeg(f, 1400)); } catch(e){} } rpDraw(); }
 function rpSend(){
   const c = curCase(), text = $('#rpText').value.trim(), date = $('#rpDate').value; if (!text && !RP.length) return alert('内容か写真を入れてください');
-  c.reports.push({id:uid(), date, text, wireU:$('#rpWU').value.trim(), wireL:$('#rpWL').value.trim(), photos:RP.slice(), comments:[], ts:now()}); RP = [];
+  c.reports.push({id:uid(), date, text, wireU:$('#rpWU').value.trim(), wireL:$('#rpWL').value.trim(), photos:RP.slice(), comments:[], ts:now()}); RP = []; window._rpOrig = {}; window._rpAnn = {};
   if (c.status === 'shared' && !c.treatStartDate){ c.treatStartDate = date; c.status = 'treating'; autoPhase(c, 'Leveling中'); addSys(c, `治療開始日を ${date.replace(/-/g, '/')} にしました（最初の経過報告の日）`); }
   addSys(c, `${myName()}が経過報告（${date.replace(/-/g, '/')}）を送りました`); c.updated = now(); save(true); render();
 }
@@ -1169,6 +1186,86 @@ function toggleRx(id, e){
 }
 document.addEventListener('click', () => { if (UI.rxOpen){ UI.rxOpen = null; renderChat(); } });
 
+/* --- 写真への書き込み（ペン・直線・矢印・丸・四角・文字） --- */
+let ANN = null;
+const ANN_COLS = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#ffffff', '#111827'];
+function annRep(rid, i){
+  const c = curCase(), r = c.reports.find(x => x.id === rid);
+  r.orig = r.orig || {}; r.ann = r.ann || {};
+  openAnn(r.orig[i] || r.photos[i], JSON.parse(JSON.stringify(r.ann[i] || [])), (out, shapes) => {
+    if (!r.orig[i]) r.orig[i] = r.photos[i];
+    if (!shapes.length){ r.photos[i] = r.orig[i]; delete r.orig[i]; delete r.ann[i]; if (r.annBy) delete r.annBy[i]; }
+    else { r.photos[i] = out; r.ann[i] = shapes; (r.annBy = r.annBy || {})[i] = {by:myName(), ts:now()}; addSys(c, `${myName()}が ${r.date.replace(/-/g, '/')} の経過写真に書き込みました`); }
+    c.updated = now(); save(true); renderMain(); renderChat();
+  });
+}
+function annRP(i){
+  window._rpOrig = window._rpOrig || {}; window._rpAnn = window._rpAnn || {};
+  openAnn(window._rpOrig[i] || RP[i], JSON.parse(JSON.stringify(window._rpAnn[i] || [])), (out, shapes) => { if (!window._rpOrig[i]) window._rpOrig[i] = RP[i]; RP[i] = shapes.length ? out : window._rpOrig[i]; window._rpAnn[i] = shapes; rpDraw(); });
+}
+function openAnn(src, shapes, onSave){
+  const im = new Image();
+  im.onload = () => {
+    ANN = {im, shapes, redo:[], tool:'pen', col:ANN_COLS[0], w:2, cur:null, onSave};
+    $('#modalIn').innerHTML = `<div class="ann" onclick="event.stopPropagation()">
+      <div class="annBar">
+        ${[['pen', '✎', 'ペン（手書き）'], ['line', '╱', '直線'], ['arrow', '➚', '矢印'], ['circle', '◯', '丸で囲む'], ['rect', '▭', '四角で囲む'], ['text', 'A', '文字（押した場所に入れる）']].map(([k, i, t]) => `<button class="tl ${k === 'pen' ? 'on' : ''}" data-t="${k}" title="${t}" onclick="annTool('${k}')">${i}</button>`).join('')}
+        <span class="sep"></span>${ANN_COLS.map((c, j) => `<button class="cl ${j ? '' : 'on'}" data-c="${c}" style="background:${c}" title="色" onclick="annCol('${c}')"></button>`).join('')}
+        <span class="sep"></span>${[[1, '細'], [2, '中'], [3.5, '太']].map(([w, t]) => `<button class="wd ${w === 2 ? 'on' : ''}" data-w="${w}" onclick="annW(${w})">${t}</button>`).join('')}
+        <span class="sep"></span><button onclick="annUndo()" title="ひとつ戻す（Ctrl+Z）">↶</button><button onclick="annRedo()" title="やり直す">↷</button><button onclick="if(confirm('書き込みを全部消しますか？')){ANN.shapes=[];annRender()}">全消し</button>
+        <span style="flex:1"></span><button onclick="closeAnn()">やめる</button><button class="primary" onclick="annSave()">保存</button></div>
+      <div class="annStage" id="annStage"><canvas id="annCv"></canvas></div>
+      <div class="annHint">ドラッグで描きます。文字は「A」を選んで写真を押すと入れられます。元の写真は残るので、あとから書き直したり全消しで元に戻したりできます。</div></div>`;
+    $('#modal').classList.add('on', 'lb', 'annM');
+    const cv = $('#annCv'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+    cv.addEventListener('pointerdown', annDown); cv.addEventListener('pointermove', annMove); cv.addEventListener('pointerup', annUp); cv.addEventListener('pointercancel', annUp);
+    annFit(); annRender();
+  };
+  im.src = src;
+}
+function annFit(){ const cv = $('#annCv'), st = $('#annStage'); if (!cv || !st) return; const k = Math.min(st.clientWidth / cv.width, st.clientHeight / cv.height); cv.style.width = Math.floor(cv.width * k) + 'px'; cv.style.height = Math.floor(cv.height * k) + 'px'; }
+window.addEventListener('resize', () => { if (ANN) annFit(); });
+function annTool(t){ ANN.tool = t; document.querySelectorAll('.annBar .tl').forEach(b => b.classList.toggle('on', b.dataset.t === t)); }
+function annCol(c){ ANN.col = c; document.querySelectorAll('.annBar .cl').forEach(b => b.classList.toggle('on', b.dataset.c === c)); }
+function annW(w){ ANN.w = w; document.querySelectorAll('.annBar .wd').forEach(b => b.classList.toggle('on', +b.dataset.w === w)); }
+function annPt(e){ const cv = $('#annCv'), r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; }
+const annBase = () => Math.max(ANN.im.naturalWidth, ANN.im.naturalHeight) / 260;
+function annDown(e){
+  e.preventDefault(); const p = annPt(e);
+  if (ANN.tool === 'text'){ ANN.txtAt = {p, x:e.clientX, y:e.clientY}; return; }
+  e.target.setPointerCapture(e.pointerId);
+  ANN.cur = {t:ANN.tool, c:ANN.col, w:ANN.w * annBase(), a:p, b:p, pts:[p]};
+}
+function annMove(e){ if (!ANN || !ANN.cur) return; const p = annPt(e); if (ANN.cur.t === 'pen') ANN.cur.pts.push(p); ANN.cur.b = p; annRender(); }
+function annUp(e){ if (ANN && ANN.txtAt && e && e.type === 'pointerup'){ const t = ANN.txtAt; ANN.txtAt = null; setTimeout(() => annText(t.p, {clientX:t.x, clientY:t.y}), 30); return; } if (!ANN || !ANN.cur) return; const s_ = ANN.cur; ANN.cur = null; const d = Math.hypot(s_.b[0] - s_.a[0], s_.b[1] - s_.a[1]); if (s_.t === 'pen' ? s_.pts.length > 1 : d > 3){ ANN.shapes.push(s_); ANN.redo = []; } annRender(); }
+function annText(p, e){
+  const st = $('#annStage'), r = st.getBoundingClientRect(), box = document.createElement('input');
+  box.className = 'annTxt'; box.placeholder = '文字を入れてEnter'; box.style.left = (e.clientX - r.left) + 'px'; box.style.top = (e.clientY - r.top - 16) + 'px'; box.style.color = ANN.col === '#ffffff' ? '#111' : ANN.col;
+  st.appendChild(box); setTimeout(() => box.focus(), 0);
+  let fin = false;
+  const done = ok => { if (fin) return; fin = true; const v = box.value.trim(); box.remove(); if (ok && v){ ANN.shapes.push({t:'text', c:ANN.col, w:ANN.w * annBase(), a:p, s:v}); ANN.redo = []; annRender(); } };
+  box.onkeydown = ev => { if (ev.key === 'Enter' && !ev.isComposing){ ev.preventDefault(); done(true); } if (ev.key === 'Escape'){ ev.stopPropagation(); done(false); } };
+  box.onblur = () => done(true);
+}
+function annDraw(g, s_){
+  g.strokeStyle = g.fillStyle = s_.c; g.lineWidth = s_.w; g.lineCap = g.lineJoin = 'round';
+  const [x0, y0] = s_.a, [x1, y1] = s_.b || s_.a;
+  g.beginPath();
+  if (s_.t === 'pen'){ s_.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
+  else if (s_.t === 'line' || s_.t === 'arrow'){ g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    if (s_.t === 'arrow'){ const a = Math.atan2(y1 - y0, x1 - x0), h = s_.w * 4.5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - h * Math.cos(a - .45), y1 - h * Math.sin(a - .45)); g.lineTo(x1 - h * Math.cos(a + .45), y1 - h * Math.sin(a + .45)); g.closePath(); g.fill(); } }
+  else if (s_.t === 'circle'){ g.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2); g.stroke(); }
+  else if (s_.t === 'rect'){ g.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); }
+  else if (s_.t === 'text'){ const fs = Math.max(14, s_.w * 7); g.font = `bold ${fs}px "Hiragino Sans","Noto Sans JP",sans-serif`; g.textBaseline = 'middle';
+    g.lineWidth = fs / 6; g.strokeStyle = s_.c === '#111827' || s_.c === '#3b82f6' ? 'rgba(255,255,255,.9)' : 'rgba(0,0,0,.65)'; g.strokeText(s_.s, x0, y0); g.fillStyle = s_.c; g.fillText(s_.s, x0, y0); }
+}
+function annRender(){ const cv = $('#annCv'); if (!cv) return; const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(ANN.im, 0, 0); ANN.shapes.forEach(x => annDraw(g, x)); if (ANN.cur) annDraw(g, ANN.cur); }
+function annUndo(){ if (ANN.shapes.length){ ANN.redo.push(ANN.shapes.pop()); annRender(); } }
+function annRedo(){ if (ANN.redo.length){ ANN.shapes.push(ANN.redo.pop()); annRender(); } }
+function annSave(){ annRender(); const out = $('#annCv').toDataURL('image/jpeg', .9), cb = ANN.onSave, sh = ANN.shapes; closeAnn(); cb(out, sh); }
+function closeAnn(){ ANN = null; $('#modal').classList.remove('annM'); closeModal(); }
+document.addEventListener('keydown', e => { if (!ANN || /INPUT/.test((document.activeElement || {}).tagName || '')) return; if ((e.ctrlKey || e.metaKey) && e.key === 'z'){ e.preventDefault(); e.shiftKey ? annRedo() : annUndo(); } });
+
 /* --- モーダル --- */
 function openModal(){ $('#modal').classList.add('on'); $('#modal').classList.remove('lb'); }
 function closeModal(){ $('#modal').classList.remove('on', 'lb'); GAL = null; }
@@ -1203,7 +1300,7 @@ document.addEventListener('keydown', e => { if (!GAL || !$('#modal').classList.c
 // スマホ：左右にスワイプで前後の写真
 document.addEventListener('touchstart', e => { if (GAL && e.target.closest && e.target.closest('.galMain')) GAL.tx = e.touches[0].clientX; }, {passive:true});
 document.addEventListener('touchend', e => { if (GAL && GAL.tx != null){ const dx = e.changedTouches[0].clientX - GAL.tx; GAL.tx = null; if (Math.abs(dx) > 50) galGo(dx < 0 ? 1 : -1); } }, {passive:true});
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape'){ if (ANN){ if (confirm('書き込みを保存せずに閉じますか？')) closeAnn(); return; } closeModal(); } });
 
 /* ====== サンプルデータ（架空の症例・図で描いた仮の写真） ====== */
 function fakePhoto(label, hue, kind){
