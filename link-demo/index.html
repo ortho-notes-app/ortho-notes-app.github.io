@@ -248,8 +248,20 @@ header .bell .bn{position:absolute;top:-5px;right:-6px;background:#ef4444;color:
 #modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
 #modal.on{display:flex}
 #modal .in{background:#fff;border-radius:14px;padding:18px;max-width:640px;width:100%;max-height:92vh;overflow:auto}
-#modal.lb .in{background:transparent;max-width:96vw;padding:0;text-align:center}
-#modal.lb img{max-width:96vw;max-height:88vh;border-radius:8px}
+#modal.lb{background:rgba(15,23,42,.95)!important}
+#modal.lb .in{background:transparent;max-width:min(1200px,96vw);width:100%;padding:0;overflow:visible}
+.gal{display:flex;flex-direction:column;gap:10px;color:#fff;height:min(92vh,900px)}
+.galTop{display:flex;align-items:center;gap:12px}.galCap{font-weight:700;font-size:15px;flex:1}.galN{font-size:12px;color:#cbd5e1}
+.galX{background:rgba(255,255,255,.12);border:none;color:#fff;font-size:22px;width:38px;height:38px;border-radius:50%;padding:0}
+.galMain{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center}
+.galMain img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;user-select:none}
+.galNav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:none;border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font-size:34px;line-height:1;padding:0}
+.galNav:hover{background:rgba(255,255,255,.28);border:none}.galNav:disabled{opacity:.2}.galNav.l{left:4px}.galNav.r{right:4px}
+.galStrip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;flex:none;scroll-behavior:smooth}
+.galStrip div{flex:none;width:112px;cursor:pointer;border:3px solid transparent;border-radius:8px;overflow:hidden;background:#0f172a;opacity:.65;text-align:center}
+.galStrip div:hover{opacity:.9}.galStrip div.on{border-color:#60a5fa;opacity:1}
+.galStrip img{width:100%;height:74px;object-fit:cover;display:block}
+.galStrip span{display:block;font-size:10.5px;color:#cbd5e1;padding:2px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chk{display:flex;align-items:center;gap:6px;font-size:13.5px;margin:4px 0}
 .chk input{width:auto}
 /* mobile */
@@ -563,7 +575,7 @@ function fieldHtml(c, [k, n, r], wide){
 function slotHtml(c, k, n, r, edit, hl){
   const im = cs(c).photos[k], cls = `slot ${im ? 'has' : ''} ${r ? 'req' : ''} ${hl ? 'reqd' : ''}`;
   const evs = edit ? `onclick="pickPhoto('${k}')" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="dropPhoto(event,'${k}')"` : (im ? `onclick="lightbox(cs().photos['${k}'])"` : '');
-  return `<div class="${cls}" ${evs}>${im ? `<img src="${im}" alt=""><div class="cap">${esc(n)}</div>${edit ? `<button class="x" title="外す" onclick="event.stopPropagation();rmPhoto('${k}')">×</button>` : isSup() ? `<button class="x dl" title="この画像をダウンロード" onclick="event.stopPropagation();dlPhoto('${k}')">↓</button>` : ''}` : edit ? `<div>${esc(n)}<br><span style="font-size:20px">＋</span></div>` : `<div>${esc(n)}<br><span style="font-size:11px">未提出</span></div>`}</div>`;
+  return `<div class="${cls}" data-cap="${esc(PHOTO_NAME[k] || n)}" ${evs}>${im ? `<img src="${im}" alt=""><div class="cap">${esc(n)}</div>${edit ? `<button class="x" title="外す" onclick="event.stopPropagation();rmPhoto('${k}')">×</button>` : isSup() ? `<button class="x dl" title="この画像をダウンロード" onclick="event.stopPropagation();dlPhoto('${k}')">↓</button>` : ''}` : edit ? `<div>${esc(n)}<br><span style="font-size:20px">＋</span></div>` : `<div>${esc(n)}<br><span style="font-size:11px">未提出</span></div>`}</div>`;
 }
 function setInfo(k, v){ const c = curCase(); c.info[k] = v; c.updated = now(); save(); updateProgress(); }
 function updateProgress(){ // 入力中はカードの進捗だけ更新（フォーカスを外さない）
@@ -1159,8 +1171,38 @@ document.addEventListener('click', () => { if (UI.rxOpen){ UI.rxOpen = null; ren
 
 /* --- モーダル --- */
 function openModal(){ $('#modal').classList.add('on'); $('#modal').classList.remove('lb'); }
-function closeModal(){ $('#modal').classList.remove('on', 'lb'); }
-function lightbox(src){ $('#modalIn').innerHTML = `<img src="${src}" alt="" onclick="closeModal()">`; $('#modal').classList.add('on', 'lb'); }
+function closeModal(){ $('#modal').classList.remove('on', 'lb'); GAL = null; }
+/* 写真を押すとギャラリー表示：押した写真が大きく、下に同じ場所の他の写真が横に並ぶ */
+let GAL = null;
+function galCap(img){
+  const sl = img.closest('.slot'); if (sl && sl.dataset.cap) return sl.dataset.cap; if (sl){ const cp = sl.querySelector('.cap'); if (cp) return cp.textContent; const ex = sl.parentNode.querySelector('.exCap, .exCapV'); return ex ? (ex.value || ex.textContent || 'その他の写真') : ''; }
+  const ps = img.closest('.pStrip > div'); if (ps) return [...ps.querySelectorAll('b, span')].map(x => x.textContent).join(' ');
+  const rep = img.closest('.rep'); if (rep){ const t = rep.querySelector('.rt'); return '経過 ' + (t ? t.textContent : ''); }
+  const at = img.closest('.att1'); if (at){ const t = at.querySelector('.attMeta b, .attMeta input'); return t ? (t.value || t.textContent) : ''; }
+  const msg = img.closest('.msg'); if (msg){ const w = msg.querySelector('.who'); return 'チャット ' + (w ? w.textContent.split('既読')[0] : ''); }
+  return '';
+}
+function lightbox(src){
+  const ev = window.event, t = ev && ev.target && ev.target.closest ? ev.target : null;
+  let scope = t && (t.closest('#msgs') || t.closest('#tabBody') || t.closest('#mainPane')), items = [];
+  if (scope){ const seen = new Set(); scope.querySelectorAll('img').forEach(im => { const s_ = im.getAttribute('src'); if (!s_ || seen.has(s_) || im.closest('.pend')) return; seen.add(s_); items.push({src:s_, cap:galCap(im)}); }); }
+  if (!items.some(x => x.src === src)) items.unshift({src, cap:t ? galCap(t) : ''});
+  GAL = {items, i:Math.max(0, items.findIndex(x => x.src === src))}; drawGal();
+  $('#modal').classList.add('on', 'lb');
+}
+function drawGal(){
+  const G = GAL, it = G.items[G.i];
+  $('#modalIn').innerHTML = `<div class="gal" onclick="event.stopPropagation()">
+      <div class="galTop"><span class="galCap">${esc(it.cap || '')}</span><span class="galN">${G.i + 1} / ${G.items.length}</span><button class="galX" onclick="closeModal()" title="閉じる（Esc）">×</button></div>
+      <div class="galMain">${G.items.length > 1 ? `<button class="galNav l" ${G.i ? '' : 'disabled'} onclick="galGo(-1)">‹</button>` : ''}<img src="${it.src}" alt="">${G.items.length > 1 ? `<button class="galNav r" ${G.i < G.items.length - 1 ? '' : 'disabled'} onclick="galGo(1)">›</button>` : ''}</div>
+      ${G.items.length > 1 ? `<div class="galStrip" id="galStrip">${G.items.map((x, j) => `<div class="${j === G.i ? 'on' : ''}" onclick="GAL.i=${j};drawGal()" title="${esc(x.cap || '')}"><img src="${x.src}" alt=""><span>${esc(x.cap || '')}</span></div>`).join('')}</div>` : ''}</div>`;
+  const on = document.querySelector('#galStrip .on'); if (on) on.scrollIntoView({block:'nearest', inline:'center'});
+}
+function galGo(d){ if (!GAL) return; GAL.i = Math.min(GAL.items.length - 1, Math.max(0, GAL.i + d)); drawGal(); }
+document.addEventListener('keydown', e => { if (!GAL || !$('#modal').classList.contains('lb')) return; if (e.key === 'ArrowLeft') galGo(-1); if (e.key === 'ArrowRight') galGo(1); });
+// スマホ：左右にスワイプで前後の写真
+document.addEventListener('touchstart', e => { if (GAL && e.target.closest && e.target.closest('.galMain')) GAL.tx = e.touches[0].clientX; }, {passive:true});
+document.addEventListener('touchend', e => { if (GAL && GAL.tx != null){ const dx = e.changedTouches[0].clientX - GAL.tx; GAL.tx = null; if (Math.abs(dx) > 50) galGo(dx < 0 ? 1 : -1); } }, {passive:true});
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
 /* ====== サンプルデータ（架空の症例・図で描いた仮の写真） ====== */
