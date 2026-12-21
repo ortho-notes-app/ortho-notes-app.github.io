@@ -241,6 +241,16 @@ header .bell .bn{position:absolute;top:-5px;right:-6px;background:#ef4444;color:
 .todoL{font-size:11.5px;color:#c2410c;font-weight:700;margin-top:3px}
 .todoBox{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:13px}.todoBox>b{color:#c2410c;font-size:12px}
 .todoI{display:flex;gap:10px;flex-wrap:wrap;padding:4px 6px;border-radius:6px;cursor:pointer}.todoI:hover{background:#ffedd5}.todoA{color:#9a3412}
+#moreMenu{position:fixed;z-index:65;display:none;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.18);padding:5px;min-width:240px}
+#moreMenu button{display:block;width:100%;text-align:left;border:none;background:none;padding:8px 10px;border-radius:7px}#moreMenu button:hover{background:#f1f5f9}
+.arcLink{text-align:center;padding:12px}
+.phFix{font-size:11.5px;font-weight:700;border-radius:10px;padding:2px 9px;white-space:nowrap}
+.phFix.p0{background:#fee2e2;color:#b91c1c}.phFix.p1{background:#ede9fe;color:#5b21b6}.phFix.p2{background:#d1fae5;color:#065f46}
+.chead .phFix{font-size:13px;padding:3px 10px}
+.roleNote{font-size:12px;color:#1e40af;background:#eff6ff;border-radius:8px;padding:6px 10px;margin-bottom:4px}
+.gWrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.gSvg{width:220px;height:170px;background:#f8fafc;border-radius:10px;flex:none}
+.gTips{margin:0;padding-left:18px;line-height:1.9;font-size:14px;flex:1;min-width:200px}
+.gLink{font-size:10.5px;color:var(--accent);text-decoration:underline}
 /* chat */
 .chat{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
 .chat .chd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--navy);text-align:center}
@@ -338,12 +348,16 @@ const PHOTO_NAME = {}; PHOTO_GROUPS.forEach(g => g.items.forEach(([k, n]) => { P
 const TEXT_FIELDS = [['name', '患者氏名', 1], ['pid', '患者ID（カルテ番号など）', 0], ['age', '年齢', 1], ['sex', '性別', 1], ['cc', '主訴', 1], ['history', '既往歴・全身疾患・服薬', 0], ['habits', '習癖・その他の所見', 0], ['question', '監修医に相談したいこと', 1]];
 const PHASES = ['相談待ち', '診断待ち', '治療開始待ち', 'Leveling中', '牽引中', 'AR中', 'Detailing中', '保定中', 'その他'];
 const PHASE_CLS = {'相談待ち':'p0', '診断待ち':'p1', '治療開始待ち':'p2', 'Leveling中':'p3', '牽引中':'p4', 'AR中':'p5', 'Detailing中':'p6', '保定中':'p7', 'その他':'p8'};
-const phaseOf = c => c.phase || ({submitted:'相談待ち', needmore:'相談待ち', reviewing:'診断待ち', shared:'治療開始待ち', treating:'Leveling中'})[c.status] || '相談待ち';
+const phaseOf = c => (c.status !== 'treating' ? ({submitted:'相談待ち', needmore:'相談待ち', reviewing:'診断待ち', shared:'治療開始待ち'})[c.status] : null) || c.phase || ({submitted:'相談待ち', needmore:'相談待ち', reviewing:'診断待ち', shared:'治療開始待ち', treating:'Leveling中'})[c.status] || '相談待ち';
 const phaseText = c => phaseOf(c) === 'その他' ? (c.phaseOther || 'その他') : phaseOf(c);
 function autoPhase(c, p){ if (PHASES.indexOf(phaseOf(c)) <= PHASES.indexOf(p) && PHASES.indexOf(phaseOf(c)) < 3) c.phase = p; }
+const TREAT_PH = ['Leveling中', '牽引中', 'AR中', 'Detailing中', '保定中', 'その他'];
 function phaseSel(c){
   if (c.status === 'draft') return `<span class="st draft">下書き</span>`;
-  return `<select class="phSel ${PHASE_CLS[phaseOf(c)]}" ${isDir() ? 'disabled' : ''} title="ステータスを変える" onclick="event.stopPropagation()" onchange="setPhase('${c.id}',this.value)">${PHASES.map(p => `<option value="${p}" ${phaseOf(c) === p ? 'selected' : ''}>${p === 'その他' && phaseOf(c) === 'その他' ? esc(c.phaseOther || 'その他') : p === 'その他' ? 'その他（自由記載）…' : p}</option>`).join('')}${phaseOf(c) === 'その他' ? '<option value="__edit">✎ 書き直す…</option>' : ''}</select>${c.status === 'needmore' ? '<span class="st needmore">追加資料待ち</span>' : ''}`;
+  const extra = c.status === 'needmore' ? '<span class="st needmore">追加資料待ち</span>' : '';
+  if (c.status !== 'treating') return `<span class="phFix ${PHASE_CLS[phaseOf(c)]}" title="提出・共有などで自動で変わります">${esc(phaseOf(c))}</span>${extra}`;
+  const cur = TREAT_PH.includes(phaseOf(c)) ? phaseOf(c) : 'Leveling中';
+  return `<select class="phSel ${PHASE_CLS[cur]}" ${isDir() ? 'disabled' : ''} title="治療の段階を変える" onclick="event.stopPropagation()" onchange="setPhase('${c.id}',this.value)">${TREAT_PH.map(p => `<option value="${p}" ${cur === p ? 'selected' : ''}>${p === 'その他' && cur === 'その他' ? esc(c.phaseOther || 'その他') : p === 'その他' ? 'その他（自由記載）…' : p}</option>`).join('')}${cur === 'その他' ? '<option value="__edit">✎ 書き直す…</option>' : ''}</select>${extra}`;
 }
 // 「その他」：自由に書けるウィンドウを出す（ブラウザの入力ダイアログは環境によって出ないため使わない）
 function openPhaseOther(c){
@@ -405,7 +419,8 @@ function openOther(){ const other = isSup() ? 'den:tanaka' : 'sup'; window.open(
 
 /* ====== 画面の状態 ====== */
 const UI = {caseId:null, tab:'data', mpane:'list', pend:[], filter:'all', q:'', den:'', group:true};
-const visibleCases = () => S.cases.filter(c => seeAll() ? c.status !== 'draft' : c.dentist === myDen()).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+const allMine = () => S.cases.filter(c => seeAll() ? c.status !== 'draft' : c.dentist === myDen());
+const visibleCases = () => allMine().filter(c => UI.showArc ? c.archived : !c.archived).sort((a, b) => (b.updated || 0) - (a.updated || 0));
 const curCase = () => S.cases.find(c => c.id === UI.caseId);
 function readKey(){ return isSup() ? 'sup' : ROLE; }
 function otherReadKey(c){ return isSup() ? 'den:' + c.dentist : isDen() ? 'sup' : null; }
@@ -454,7 +469,7 @@ function todos(c){
 }
 function listShown(){
   const cs = visibleCases(), f = UI.filter, q = (UI.q || '').trim().toLowerCase();
-  return cs.filter(c => f === 'all' || (f === 'todo' ? todos(c).length : unread(c)))
+  return cs.filter(c => f === 'all' || (f === 'todo' ? todos(c).length : true))
     .filter(c => !seeAll() || !UI.den || c.dentist === UI.den)
     .filter(c => !q || [c.info.name, c.info.pid, c.info.cc, phaseText(c), denName(c.dentist)].some(v => String(v || '').toLowerCase().includes(q)));
 }
@@ -470,6 +485,8 @@ function renderListItems(){
     const order = UI.sort === 'den' ? DENTISTS.map(d => d.id) : DENTISTS.map(d => d.id);
     for (const id of order){ const g = shown.filter(c => c.dentist === id); if (!g.length) continue; h += `<div class="lgrp">${esc(denName(id))}<span>${g.length}件</span></div>` + g.map(listItem).join(''); }
   } else h = shown.map(listItem).join('');
+  const arcN = allMine().filter(c => c.archived).length;
+  if (arcN || UI.showArc) h += `<div class="arcLink"><button class="mini" onclick="UI.showArc=!UI.showArc;UI.caseId=null;render()">${UI.showArc ? '← 通常の一覧に戻る' : `🗄 アーカイブ済み ${arcN}件を見る`}</button></div>`;
   el.innerHTML = h;
 }
 function renderList(){
@@ -477,11 +494,11 @@ function renderList(){
   const todoN = cs.filter(c => todos(c).length).length;
   const keepFocus = document.activeElement && document.activeElement.id === 'listQ', pos = keepFocus ? document.activeElement.selectionStart : 0;
   $('#listPane').innerHTML = `<div class="lhead">
-      <div class="row" style="justify-content:space-between"><b>${seeAll() ? 'すべての先生の症例' : esc(myName()) + 'の症例'}</b>${!isDen() ? '' : `<button class="primary mini" onclick="newCase()">＋ 新しい症例</button>`}</div>
+      <div class="row" style="justify-content:space-between"><b>${UI.showArc ? 'アーカイブ済みの症例' : seeAll() ? 'すべての先生の症例' : esc(myName()) + 'の症例'}</b>${!isDen() ? '' : `<button class="primary mini" onclick="newCase()">＋ 新しい症例</button>`}</div>
       <div class="qbox"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="listQ" placeholder="患者名・ID・主訴で検索" value="${esc(UI.q || '')}" oninput="UI.q=this.value;renderListItems()"><button class="qx" title="消す" onclick="UI.q='';renderList()">×</button></div>
       ${seeAll() ? `<div class="row" style="gap:4px;margin-top:6px"><select class="denSel" onchange="UI.den=this.value;renderListItems()"><option value="">すべての先生</option>${DENTISTS.map(d => `<option value="${d.id}" ${UI.den === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
         <label class="chk" style="margin:0;font-size:12px;white-space:nowrap"><input type="checkbox" ${UI.group ? 'checked' : ''} onchange="UI.group=this.checked;renderListItems()"> 先生ごとに並べる</label></div>` : ''}
-      <div class="row" style="gap:4px;margin-top:8px">${[['all', 'すべて'], ['todo', 'あなたの対応待ち' + (todoN ? ` ${todoN}` : '')], ['unread', '未読']].filter(([k]) => !(k === 'todo' && isDir())).map(([k, t]) => `<button title="${k === 'todo' ? (isSup() ? '新しく提出された症例、方針を共有していない症例、返信していない経過報告' : 'まだ提出していない症例、追加資料の依頼、治療開始待ちの症例') : ''}" class="mini ${UI.filter === k ? 'primary' : ''}" onclick="UI.filter='${k}';renderList()">${t}</button>`).join('')}</div></div>
+      <div class="row" style="gap:4px;margin-top:8px">${[['all', 'すべて'], ['todo', 'あなたの対応待ち' + (todoN ? ` ${todoN}` : '')]].filter(([k]) => !(k === 'todo' && isDir())).map(([k, t]) => `<button title="${k === 'todo' ? (isSup() ? '新しく提出された症例、方針を共有していない症例、返信していない経過報告' : 'まだ提出していない症例、追加資料の依頼、治療開始待ちの症例') : ''}" class="mini ${UI.filter === k ? 'primary' : ''}" onclick="UI.filter='${k}';renderList()">${t}</button>`).join('')}</div></div>
     <div class="items" id="listItems"></div>`;
   renderListItems();
   if (keepFocus){ const i = $('#listQ'); i.focus(); i.setSelectionRange(pos, pos); }
@@ -501,16 +518,30 @@ function renderMain(){
     <div id="tabBody">${UI.tab === 'data' ? tabData(c) : UI.tab === 'dx' ? tabDx(c) : tabProgress(c)}</div>`;
 }
 function caseActions(c){
-  const docBtn = c.status !== 'draft' ? `<button onclick="openDoc('${c.id}')">📑 説明資料（PDF）</button>` : '';
-  if (isDir()) return c.status !== 'draft' ? docBtn + `<button onclick="openRecord('${c.id}')">📄 指導記録</button>` : '';
-  if (isSup()){
-    let h = docBtn + (c.status !== 'draft' ? `<button onclick="openRecord('${c.id}')">📄 指導記録</button>` : '');
-    if (c.status !== 'draft') h += `<button onclick="dlAll()" title="写真・レントゲン・その他の写真・3Dデータ・基本情報をZIPでまとめて">↓ まとめてダウンロード</button>`;
-    if (['submitted', 'reviewing', 'needmore', 'shared', 'treating'].includes(c.status)) h += `<button onclick="askMore()">追加資料を依頼</button>`;
-    return h;
-  }
-  if (['shared', 'treating'].includes(c.status) && !c.treatStartDate) return docBtn + `<button class="primary" onclick="startTreat()">▶ 治療開始</button>`;
-  return docBtn;
+  if (c.status === 'draft') return isDen() ? `<button class="mini" onclick="moreMenu('${c.id}', event)">…その他</button>` : '';
+  let prim = '';
+  if (isDen() && ['shared', 'treating'].includes(c.status) && !c.treatStartDate) prim = `<button class="primary" onclick="startTreat()">▶ 治療開始</button>`;
+  else if (isDen() && c.status === 'treating') prim = `<button class="primary" onclick="goReport()">📷 経過を送る</button>`;
+  else if (isSup() && ['submitted', 'reviewing'].includes(c.status)) prim = `<button class="primary" onclick="UI.tab='dx';renderMain()">診断・治療方針を書く</button>`;
+  return prim + `<button onclick="moreMenu('${c.id}', event)">…その他</button>`;
+}
+function moreMenu(id, ev){
+  ev.stopPropagation(); const c = S.cases.find(x => x.id === id), it = [];
+  if (c.status !== 'draft') it.push(['📑 説明資料（PDF）', `openDoc('${id}')`]);
+  if (seeAll() && c.status !== 'draft') it.push(['📄 指導記録', `openRecord('${id}')`]);
+  if (isSup() && c.status !== 'draft') it.push(['↓ 提出データをまとめてダウンロード', 'dlAll()'], ['📨 追加資料を依頼', 'askMore()']);
+  if (isDen() && c.status === 'treating' && c.treatStartDate) it.push(['🗓 治療開始日を直す・取り消す', 'startTreat(true)']);
+  if (!isDir() && c.status !== 'draft') it.push([c.archived ? '📂 アーカイブから戻す' : '🗄 アーカイブする（一覧から隠す）', `toggleArchive('${id}')`]);
+  if (isDen() && c.status === 'draft') it.push(['🗑 この下書きを削除', 'delCase()']);
+  let m = $('#moreMenu'); if (!m){ m = document.createElement('div'); m.id = 'moreMenu'; document.body.appendChild(m); }
+  m.innerHTML = it.map(([t, f]) => `<button onclick="$('#moreMenu').style.display='none';${f}">${t}</button>`).join('');
+  const r = ev.currentTarget.getBoundingClientRect(); m.style.display = 'block'; m.style.top = (r.bottom + 4) + 'px'; m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px';
+}
+document.addEventListener('click', () => { const m = $('#moreMenu'); if (m) m.style.display = 'none'; });
+function goReport(){ UI.tab = 'progress'; renderMain(); setTimeout(() => { const t = $('#rpText'); if (t){ t.scrollIntoView({block:'center'}); t.focus(); } }, 50); }
+function toggleArchive(id){
+  const c = S.cases.find(x => x.id === id); c.archived = !c.archived; c.updated = now();
+  addSys(c, `${myName()}が${c.archived ? 'アーカイブしました' : 'アーカイブから戻しました'}`); if (c.archived) UI.caseId = null; save(true); render();
 }
 
 /* --- 提出データ：時点ごとのタブ（初診時・治療開始〇か月など） --- */
@@ -550,7 +581,7 @@ function setForm(id){
   const c = curCase(), st = id ? c.sets.find(x => x.id === id) : {date:new Date().toISOString().slice(0, 10), kind:'auto'};
   const kinds = [['auto', c.treatStartDate ? '治療開始からの期間（自動）' : '治療中（日付）'], ['end', '動的治療終了時'], ['retain', '保定中（終了からの期間）'], ['custom', '自由に名前を付ける']];
   $('#modalIn').innerHTML = `<h3 style="margin-top:0">${id ? '資料の日付・名前を直す' : '資料を追加する'}</h3>
-    <div class="muted">治療の途中や終了時の写真・3Dデータなどを、時点ごとに分けて送れます。</div>
+    <div class="muted">半年ごと・動的治療終了時などの<b>規格写真一式</b>（顔貌・口腔内・レントゲン・3Dデータ）を、時点ごとに分けて送ります。来院ごとの短い報告は「経過」タブへ。</div>
     <label>撮影日</label><input type="date" id="stDate" value="${esc(st.date || '')}" oninput="stPrev()">
     <label>名前</label>${kinds.map(([k, n]) => `<label class="chk"><input type="radio" name="stKind" value="${k}" ${st.kind === k ? 'checked' : ''} onchange="stPrev()"> ${n}</label>`).join('')}
     <input id="stLabel" placeholder="例：TAD埋入後、拡大終了時" value="${esc(st.kind === 'custom' ? st.label || '' : '')}" oninput="stPrev()" style="margin-top:4px">
@@ -610,7 +641,7 @@ function fieldHtml(c, [k, n, r], wide){
 function slotHtml(c, k, n, r, edit, hl){
   const im = cs(c).photos[k], cls = `slot ${im ? 'has' : ''} ${r ? 'req' : ''} ${hl ? 'reqd' : ''}`;
   const evs = edit ? `onclick="pickPhoto('${k}')" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="dropPhoto(event,'${k}')"` : (im ? `onclick="lightbox(cs().photos['${k}'])"` : '');
-  return `<div class="${cls}" data-cap="${esc(PHOTO_NAME[k] || n)}" ${evs}>${im ? `<img src="${im}" alt=""><div class="cap">${esc(n)}</div>${edit ? `<button class="x" title="外す" onclick="event.stopPropagation();rmPhoto('${k}')">×</button>` : isSup() ? `<button class="x dl" title="この画像をダウンロード" onclick="event.stopPropagation();dlPhoto('${k}')">↓</button>` : ''}` : edit ? `<div>${esc(n)}<br><span style="font-size:20px">＋</span></div>` : `<div>${esc(n)}<br><span style="font-size:11px">未提出</span></div>`}</div>`;
+  return `<div class="${cls}" data-cap="${esc(PHOTO_NAME[k] || n)}" ${evs}>${im ? `<img src="${im}" alt=""><div class="cap">${esc(n)}</div>${edit ? `<button class="x" title="外す" onclick="event.stopPropagation();rmPhoto('${k}')">×</button>` : isSup() ? `<button class="x dl" title="この画像をダウンロード" onclick="event.stopPropagation();dlPhoto('${k}')">↓</button>` : ''}` : edit ? `<div>${esc(n)}<br><span style="font-size:20px">＋</span><br><span class="gLink">撮り方を見る</span></div>` : `<div>${esc(n)}<br><span style="font-size:11px">未提出</span></div>`}</div>`;
 }
 function setInfo(k, v){ const c = curCase(); c.info[k] = v; c.updated = now(); save(); updateProgress(); }
 function updateProgress(){ // 入力中はカードの進捗だけ更新（フォーカスを外さない）
@@ -629,9 +660,44 @@ async function toJpeg(file, max = 1600){
   cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
   return cv.toDataURL('image/jpeg', .85);
 }
-function pickFiles(multi){ return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = !!multi; i.onchange = () => res([...i.files]); i.click(); }); }
+function pickFiles(multi, cam){ return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = !!multi; if (cam) i.setAttribute('capture', 'environment'); i.onchange = () => res([...i.files]); i.click(); }); }
 async function setPhoto(k, f){ try { const c = curCase(); cs(c).photos[k] = await toJpeg(f); c.updated = now(); await save(true); renderMain(); renderList(); } catch(e){ alert('この画像は読み込めませんでした（JPEG・PNGなどにしてください）'); } }
-async function pickPhoto(k){ const fs = await pickFiles(false); if (fs[0]) setPhoto(k, fs[0]); }
+async function pickPhoto(k){ showGuide(k); }
+const GUIDE = {
+  fF:['正面を向いて、顎を引きすぎない', '目と耳を結ぶ線（フランクフルト平面）を床と平行に', '耳まで入るように・無地の背景で'],
+  fS:['真横（右側）から', '目と耳を結ぶ線を床と平行に', '口は軽く閉じた状態で'],
+  fSm:['正面から、自然な笑顔で', '上の前歯が見える状態', '頭が傾かないように'],
+  iF:['口角鉤で左右均等に広げる', 'かみ合わせた状態で、正中が写真の中央に', '咬合平面を水平に・上下の歯ぐきまで入れる'],
+  iR:['右の口角鉤を強めに引く', '第一大臼歯まで写るように、真横から', 'かみ合わせた状態で'],
+  iL:['左の口角鉤を強めに引く', '第一大臼歯まで写るように、真横から', 'かみ合わせた状態で'],
+  iU:['咬合面ミラーを使い、口を大きく開ける', '歯列全体（最後臼歯まで）が入るように', 'ミラーを温めて曇りを防ぐ'],
+  iLo:['咬合面ミラーを使い、舌を後ろに下げてもらう', '歯列全体（最後臼歯まで）が入るように', 'ミラーの反転は気にしなくてOK'],
+  pano:['画像ファイルかスクリーンショットでOK', '歯と顎全体が入っていること'],
+  ceph:['画像ファイルかスクリーンショットでOK', 'イヤーロッドを入れた側面セファロ', '計測値の表があれば「その他の写真」へ'],
+  cephPA:['画像ファイルかスクリーンショットでOK', '正面セファロ（任意）'],
+};
+function guideSvg(k){
+  const io = k.startsWith('i'), face = k.startsWith('f'), x = ['pano', 'ceph', 'cephPA'].includes(k);
+  let g = '';
+  if (face) g = k === 'fS' ? '<path d="M110 40c40 0 62 28 62 66 0 12 8 18 8 26s-10 8-10 14 6 10 0 18-14 6-16 18c-2 10-16 14-40 14" fill="none" stroke="#64748b" stroke-width="4"/><line x1="60" y1="96" x2="200" y2="96" stroke="#ef4444" stroke-dasharray="6 5" stroke-width="2"/>'
+    : '<ellipse cx="130" cy="100" rx="52" ry="68" fill="none" stroke="#64748b" stroke-width="4"/><line x1="130" y1="20" x2="130" y2="180" stroke="#ef4444" stroke-dasharray="6 5" stroke-width="2"/>' + (k === 'fSm' ? '<path d="M105 128q25 22 50 0" fill="none" stroke="#64748b" stroke-width="4"/>' : '');
+  else if (k === 'iU' || k === 'iLo') g = '<path d="M60 160 Q60 40 130 36 Q200 40 200 160" fill="none" stroke="#64748b" stroke-width="18" stroke-linecap="round" stroke-dasharray="14 6"/>';
+  else if (io) g = `<rect x="30" y="70" width="200" height="60" rx="12" fill="#fde2e2"/>${[...Array(7)].map((_, i) => `<rect x="${44 + i * 26}" y="76" width="20" height="48" rx="6" fill="#fff" stroke="#64748b" stroke-width="2"/>`).join('')}<line x1="20" y1="100" x2="240" y2="100" stroke="#ef4444" stroke-dasharray="6 5" stroke-width="2"/>${k === 'iF' ? '<line x1="130" y1="50" x2="130" y2="150" stroke="#3b82f6" stroke-dasharray="6 5" stroke-width="2"/>' : ''}`;
+  else if (x) g = '<rect x="30" y="40" width="200" height="120" rx="10" fill="#1f2937"/><path d="M60 110 Q130 160 200 110" fill="none" stroke="#9ca3af" stroke-width="10"/>';
+  return `<svg viewBox="0 0 260 200" class="gSvg">${g}</svg>`;
+}
+function showGuide(k){
+  const tips = GUIDE[k] || [], isPhone = matchMedia('(hover:none)').matches, isX = ['pano', 'ceph', 'cephPA'].includes(k);
+  if (S.noGuide && S.noGuide[ROLE]) return pickPhotoReal(k, isPhone && !isX);
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">${esc(PHOTO_NAME[k] || '')}の撮り方</h3>
+    <div class="gWrap">${guideSvg(k)}<ul class="gTips">${tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button onclick="closeModal()">やめる</button>
+      ${isPhone && !isX ? `<button onclick="closeModal();pickPhotoReal('${k}',false)">写真を選ぶ</button><button class="primary" onclick="closeModal();pickPhotoReal('${k}',true)">📷 カメラで撮る</button>` : `<button class="primary" onclick="closeModal();pickPhotoReal('${k}',false)">ファイルを選ぶ</button>`}</div>
+    <label class="chk" style="font-size:12px;margin-top:8px"><input type="checkbox" onchange="S.noGuide=S.noGuide||{};S.noGuide[ROLE]=this.checked;save()"> 次から撮り方を出さない</label>`;
+  openModal();
+}
+async function pickPhotoReal(k, cam){ const fs = await pickFiles(false, cam); if (fs[0]) setPhoto(k, fs[0]); }
+
 function dropPhoto(e, k){ e.preventDefault(); e.currentTarget.classList.remove('drag'); const fs = [...e.dataTransfer.files].filter(f => f.type.startsWith('image/')); if (fs.length > 1) return bulkAdd(fs); if (fs[0]) setPhoto(k, fs[0]); }
 function rmPhoto(k){ const c = curCase(); delete cs(c).photos[k]; c.updated = now(); save(); renderMain(); renderList(); }
 async function pickBulk(){ const fs = await pickFiles(true); if (fs.length) bulkAdd(fs); }
@@ -675,15 +741,15 @@ function treatMonths(c, to){ return c.treatStartDate ? monthsFrom(c.treatStartDa
 function treatChip(c){
   if (!c.treatStartDate) return '';
   const m = treatMonths(c);
-  return `<span class="tchip" title="治療開始 ${esc(c.treatStartDate.replace(/-/g, '/'))}">治療開始から <b>${m < 1 ? Math.round(m * 30.44) + '日' : m.toFixed(1) + 'か月'}</b><small>（${esc(c.treatStartDate.replace(/-/g, '/'))}〜）</small>
-    ${!isDen() ? '' : `<button class="mini" title="開始日を直す" onclick="startTreat(true)">日付</button><button class="mini danger" onclick="undoTreat()">取り消す</button>`}</span>`;
+  return `<span class="tchip" title="治療開始 ${esc(c.treatStartDate.replace(/-/g, '/'))}">治療開始から <b>${m < 1 ? (Math.round(m * 30.44) ? Math.round(m * 30.44) + '日' : '今日') : m.toFixed(1) + 'か月'}</b><small>（${esc(c.treatStartDate.replace(/-/g, '/'))}〜）</small>
+</span>`;
 }
 function startTreat(edit){
   const c = curCase(), today = new Date().toISOString().slice(0, 10);
   $('#modalIn').innerHTML = `<h3 style="margin-top:0">${edit ? '治療開始日を直す' : '治療を開始する'}</h3>
     <div class="muted">装置を付けた日（動的治療を始めた日）を選んでください。ここから何か月たったかが自動で表示されます。</div>
     <label>治療開始日</label><input type="date" id="tsDate" value="${esc(c.treatStartDate || today)}" max="${today}">
-    <div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="closeModal()">やめる</button><button class="primary" onclick="doStartTreat(${edit ? 1 : 0})">${edit ? '直す' : '治療開始'}</button></div>`;
+    <div class="row" style="justify-content:space-between;margin-top:12px">${edit ? `<button class="danger" onclick="undoTreat()">治療開始を取り消す</button>` : '<span></span>'}<span class="row"><button onclick="closeModal()">やめる</button><button class="primary" onclick="doStartTreat(${edit ? 1 : 0})">${edit ? '直す' : '治療開始'}</button></span></div>`;
   openModal();
 }
 function doStartTreat(edit){
@@ -876,6 +942,7 @@ function tabProgress(c){
       <div class="grid3"><div><label>来院日</label><input type="date" id="rpDate" value="${new Date().toISOString().slice(0, 10)}"></div>
         <div><label>上顎ワイヤー</label><input id="rpWU" list="wl" value="${esc(last.wireU || '')}"></div><div><label>下顎ワイヤー</label><input id="rpWL" list="wl" value="${esc(last.wireL || '')}"></div></div>
       <datalist id="wl">${['.012 NiTi', '.014 NiTi', '.016 NiTi', '.016×.022 NiTi', '.017×.025 NiTi', '.016×.022 SS', '.017×.025 SS', '.019×.025 SS', '.017×.025 TMA'].map(w => `<option value="${w}">`).join('')}</datalist>
+      <div class="roleNote">来院ごとの短い報告です（写真は1〜3枚で十分）。半年ごとなどの規格写真一式は「提出データ」の「＋ 資料を追加」へ。</div>
       <label>処置・経過・相談したいこと <button class="mini palB" title="歯式を入れる" onclick="openPal($('#rpText'))"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button></label><textarea id="rpText" placeholder="例：.016 NiTi に交換。上顎前歯のレベリングが進んできました。"></textarea>
       <label>写真</label><div class="thumbs" id="rpThumbs"></div><div class="row" style="margin-top:8px"><button onclick="rpPick()">写真を追加…</button><span class="muted" style="font-size:12px">口腔内の正面・左右があると比べやすいです</span><span style="flex:1"></span><button class="primary" onclick="rpSend()">送る</button></div></div>` : '';
   // 正面の写真を並べて比較
@@ -886,9 +953,9 @@ function tabProgress(c){
         ${r.wireU ? `<span class="wchip">上 ${esc(r.wireU)}</span>` : ''}${r.wireL ? `<span class="wchip">下 ${esc(r.wireL)}</span>` : ''}<span style="flex:1"></span><span class="muted" style="font-size:12px">${esc(denName(c.dentist))}</span>
         ${isDen() ? `<button class="mini danger" title="この報告を削除" onclick="rpDel('${r.id}')">削除</button>` : ''}</div>
       ${r.text ? `<div style="white-space:pre-wrap;margin-top:4px">${rich(r.text)}</div>` : ''}${r.photos.length ? `<div class="thumbs">${r.photos.map((p, i) => `<span class="thW"><img src="${p}" onclick="lightbox(this.src)">${isDir() ? '' : `<button class="annB" title="線・丸・文字を書き込む" onclick="annRep('${r.id}',${i})">✎</button>`}${(r.annBy || {})[i] ? `<span class="annTag" title="書き込み：${esc(r.annBy[i].by)} ${fmtT(r.annBy[i].ts)}">✎ ${esc(r.annBy[i].by)}</span>` : ''}</span>`).join('')}</div>` : ''}
-      <div class="cmts">${cm.map(x => `<div class="cmt ${x.role}"><b>${esc(x.name)}</b><span class="muted">${fmtT(x.ts)}</span>${x.editedAt && !x.deleted ? '<span class="edM">（編集済み）</span>' : ''}${isMine(x) && seenBy(c, x.ts) ? '<span class="rd">既読</span>' : ''}${isMine(x) && !x.deleted && canFix(x) ? `<span class="fixOps"><button onclick="fixMsg('c','${x.id}','${r.id}')">編集</button><button onclick="delMsg('c','${x.id}','${r.id}')">削除</button><span class="fixLeft">${fixLeft(x)}</span></span>` : ''}<div class="${x.deleted ? 'delB' : ''}">${x.deleted ? 'コメントは削除されました' : rich(x.text)}</div></div>`).join('')}
-        ${isDir() ? '' : `<div class="cmtIn"><input placeholder="${isSup() ? 'この経過にコメント・指導' : 'この経過にコメント'}（Enterで送信）" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();addCmt('${r.id}',this)}"><button class="mini palB" title="歯式を入れる" onclick="openPal(this.previousElementSibling)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button><button class="mini" onclick="addCmt('${r.id}',this.parentNode.querySelector('input'))">送信</button></div>`}</div></div>`; }).join('')
-    : `<div class="muted">${canAdd ? 'まだ経過報告はありません。来院ごとに送ってください。' : '方針が共有されて治療が始まると、先生から経過報告が届きます。'}</div>`;
+      <div class="cmts">${cm.map(x => `<div class="cmt ${x.role}"><b>${esc(x.name)}</b><span class="muted">${fmtT(x.ts)}</span>${x.editedAt && !x.deleted ? '<span class="edM">（編集済み）</span>' : ''}${isMine(x) && seenBy(c, x.ts) ? '<span class="rd">既読</span>' : ''}${isMine(x) && !x.deleted && canFix(x) ? `<span class="fixOps"><button onclick="fixMsg('c','${x.id}','${r.id}')">編集</button><button onclick="delMsg('c','${x.id}','${r.id}')">削除</button></span>` : ''}<div class="${x.deleted ? 'delB' : ''}">${x.deleted ? 'コメントは削除されました' : rich(x.text)}</div></div>`).join('')}
+        ${isDir() ? '' : `<div class="cmtIn"><input placeholder="${isSup() ? 'この経過への指導・コメント' : 'この経過について相談・コメント'}（Enterで送信）" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();addCmt('${r.id}',this)}"><button class="mini palB" title="歯式を入れる" onclick="openPal(this.previousElementSibling)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button><button class="mini" onclick="addCmt('${r.id}',this.parentNode.querySelector('input'))">送信</button></div>`}</div></div>`; }).join('')
+    : `<div class="muted">${canAdd ? 'まだ経過報告はありません。→ 上の欄に処置内容と写真を入れて「送る」' : isDen() ? 'まだ経過報告はありません。→ 治療方針が共有されたら「▶ 治療開始」を押して、来院ごとに送ってください' : '方針が共有されて治療が始まると、先生から経過報告が届きます。'}</div>`;
   return form + strip + `<div class="card"><h3>経過の記録${reps.length ? `<span class="muted" style="font-weight:400;font-size:12.5px">　${reps.length}回${st ? '・開始から ' + monthsFrom(st, reps[0].date).toFixed(1) + 'か月' : ''}</span>` : ''}</h3>${list}</div>`;
 }
 function addCmt(rid, inp){
@@ -921,11 +988,11 @@ function renderChat(){
   el.innerHTML = `<div class="chd">${esc(pname(c))}<small>${esc(other)}</small></div>
     <div class="msgs" id="msgs">${msgs.length ? msgs.map(m => m.role === 'sys' ? `<div class="msg sys"><div class="b">${esc(m.text)}・${fmtT(m.ts)}</div></div>`
       : m.deleted ? `<div class="msg ${m.role === meRole ? 'me' : ''}"><div class="who">${esc(m.name)}・${fmtT(m.ts)}</div><div class="b delB">メッセージは削除されました</div></div>`
-      : `<div class="msg ${m.role === meRole ? 'me' : ''}"><div class="who">${esc(m.name)}・${fmtT(m.ts)}${m.editedAt ? ' <span class="edM">（編集済み）</span>' : ''}${m.role === meRole && seenBy(c, m.ts) ? ' <span class="rd">既読</span>' : ''}${m.role === meRole && canFix(m) ? `<span class="fixOps"><button onclick="fixMsg('m','${m.id}')">編集</button><button onclick="delMsg('m','${m.id}')">削除</button><span class="fixLeft">${fixLeft(m)}</span></span>` : ''}</div><div class="bw"><div class="b">${rich(m.text)}${(m.imgs || []).map((p, i) => `<img src="${p}" onclick="lightbox(S.msgs['${c.id}'].find(x=>x.id==='${m.id}').imgs[${i}])">`).join('')}</div>${isDir() ? '' : `<button class="rxBtn" title="リアクション" onclick="event.stopPropagation();UI.rxOpen=UI.rxOpen==='${m.id}'?null:'${m.id}';renderChat()">☺＋</button>`}${UI.rxOpen === m.id ? rxBar(m) : ''}</div>${rxChips(m)}</div>`).join('')
+      : `<div class="msg ${m.role === meRole ? 'me' : ''}"><div class="who">${esc(m.name)}・${fmtT(m.ts)}${m.editedAt ? ' <span class="edM">（編集済み）</span>' : ''}${m.role === meRole && seenBy(c, m.ts) ? ' <span class="rd">既読</span>' : ''}${m.role === meRole && canFix(m) ? `<span class="fixOps"><button onclick="fixMsg('m','${m.id}')">編集</button><button onclick="delMsg('m','${m.id}')">削除</button></span>` : ''}</div><div class="bw"><div class="b">${rich(m.text)}${(m.imgs || []).map((p, i) => `<img src="${p}" onclick="lightbox(S.msgs['${c.id}'].find(x=>x.id==='${m.id}').imgs[${i}])">`).join('')}</div>${isDir() ? '' : `<button class="rxBtn" title="👍 ✅ 🙏 で返す" onclick="event.stopPropagation();UI.rxOpen=UI.rxOpen==='${m.id}'?null:'${m.id}';renderChat()">☺＋</button>`}${UI.rxOpen === m.id ? rxBar(m) : ''}</div>${rxChips(m)}</div>`).join('')
       : `<div class="empty" style="padding:20px">まだメッセージはありません。</div>`}</div>
     ${UI.pend.length ? `<div class="pend">${UI.pend.map((p, i) => `<span><img src="${p}"><button onclick="UI.pend.splice(${i},1);renderChat()">×</button></span>`).join('')}</div>` : ''}
     ${isDir() ? `<div class="cin muted" style="font-size:12.5px">院長は閲覧のみです。</div>` : c.status === 'draft' ? `<div class="cin muted" style="font-size:12.5px">提出すると、監修医とチャットできます。</div>` : `<div class="cin"><button class="att attImg" title="写真を添付（ドラッグ＆ドロップでもOK）" onclick="chatAttach()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg></button><button class="att palB" title="歯式を入れる" onclick="openPal($('#chatIn'))"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button>
-      <textarea id="chatIn" rows="1" placeholder="メッセージ（Enterで送信・Shift+Enterで改行・写真はドラッグでも添付）" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendMsg()}"></textarea><button class="primary" onclick="sendMsg()">送信</button></div>`}`;
+      <textarea id="chatIn" rows="1" placeholder="予約・連絡など（治療の指導・相談は経過へのコメントへ）" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendMsg()}"></textarea><button class="primary" onclick="sendMsg()">送信</button></div>`}`;
   const t = $('#chatIn'); if (t){ t.value = keep; if (hadFocus){ t.focus(); t.setSelectionRange(selS, selS); } }
   if (atBottom || mscroll == null) scrollChat(); else $('#msgs').scrollTop = mscroll;
   if (window.innerWidth > 900 || UI.mpane === 'chat') markRead(c);
@@ -942,12 +1009,14 @@ function sendMsg(){
 /* --- 歯式（Palmer）：文中に [[P:UR32,UL3]] の形で入れて、十字の歯式で表示する --- */
 const PQ = ['UR', 'UL', 'LR', 'LL'];
 const PAL_RE = /\[\[P:([A-Z0-9,]*)\]\]/g;
+const PAL_RE2 = /⟦([^⟧]*)⟧/g;
+function palFromPlain(t){ const o = {UR:'', UL:'', LR:'', LL:''}, Q = {'右上':'UR', '左上':'UL', '右下':'LR', '左下':'LL'}; String(t).split('・').forEach(p => { const q = Q[p.slice(0, 2)]; if (q) o[q] += p.slice(2).replace(/[^1-8A-E]/g, ''); }); return o; }
 function palParse(code){ const o = {UR:'', UL:'', LR:'', LL:''}; code.split(',').forEach(p => { const q = p.slice(0, 2); if (o[q] !== undefined) o[q] = p.slice(2); }); return o; }
 function palSort(q, t){ const ord = c => /\d/.test(c) ? +c : 'ABCDE'.indexOf(c) + 0.5; return [...new Set(t.split(''))].sort((a, b) => ord(a) - ord(b)).join(''); }
 function palHtml(o){ const r = q => esc(palSort(q, o[q] || '').split('').reverse().join('')), l = q => esc(palSort(q, o[q] || ''));
   return `<span class="pal" title="歯式"><span class="q ur">${r('UR')}</span><span class="q ul">${l('UL')}</span><span class="q lr">${r('LR')}</span><span class="q ll">${l('LL')}</span></span>`; }
 function palPlain(o){ return PQ.filter(q => o[q]).map(q => ({UR:'右上', UL:'左上', LR:'右下', LL:'左下'})[q] + palSort(q, o[q])).join('・'); }
-function rich(t){ return esc(t).replace(PAL_RE, (m, code) => palHtml(palParse(code))); }
+function rich(t){ return esc(t).replace(PAL_RE, (m, code) => palHtml(palParse(code))).replace(PAL_RE2, (m, t2) => palHtml(palFromPlain(t2))); }
 let PAL = null;
 function openPal(target){
   PAL = {target, sel:{UR:'', UL:'', LR:'', LL:''}, deci:false};
@@ -971,8 +1040,8 @@ function drawPal(){
 function palTog(q, t){ const s = PAL.sel[q]; PAL.sel[q] = s.includes(t) ? s.replace(t, '') : s + t; drawPal(); }
 function openPalKeep(el){ const kind = el; const txt = el.value; const back = $('#modalIn').innerHTML; PAL = {target:null, sel:{UR:'', UL:'', LR:'', LL:''}, deci:false, back, txt}; drawPal(); }
 function palInsert(){
-  if (PAL && PAL.back){ const P = PAL, code = '[[P:' + PQ.filter(q => P.sel[q]).map(q => q + palSort(q, P.sel[q])).join(',') + ']]'; $('#modalIn').innerHTML = P.back; const t = $('#fixIn'); t.value = (P.txt ? P.txt.replace(/\s*$/, ' ') : '') + code + ' '; t.focus(); PAL = null; return; }
-  const P = PAL, code = '[[P:' + PQ.filter(q => P.sel[q]).map(q => q + palSort(q, P.sel[q])).join(',') + ']]', el = P.target; closeModal();
+  if (PAL && PAL.back){ const P = PAL, code = '⟦' + palPlain(P.sel) + '⟧'; $('#modalIn').innerHTML = P.back; const t = $('#fixIn'); t.value = (P.txt ? P.txt.replace(/\s*$/, ' ') : '') + code + ' '; t.focus(); PAL = null; return; }
+  const P = PAL, code = '⟦' + palPlain(P.sel) + '⟧', el = P.target; closeModal();
   if (!el) return;
   const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? el.value.length, pre = el.value.slice(0, a), post = el.value.slice(b);
   const ins = (pre && !/\s$/.test(pre) ? ' ' : '') + code + ' ';
@@ -996,7 +1065,7 @@ function myEvents(){
   }
   return out.sort((a, b) => b.ts - a.ts);
 }
-const plain = t => String(t || '').replace(PAL_RE, (m, code) => palPlain(palParse(code)));
+const plain = t => String(t || '').replace(PAL_RE, (m, code) => palPlain(palParse(code))).replace(PAL_RE2, (m, t2) => t2);
 function renderBell(){
   const b = $('#bellBtn'); if (!b) return;
   b.style.display = isDir() ? 'none' : '';
@@ -1161,11 +1230,11 @@ const fixLeft = m => `あと${Math.max(1, Math.ceil((FIX_MS - (Date.now() - m.ts
 function findItem(kind, id, rid){ const c = curCase(); return kind === 'm' ? (S.msgs[c.id] || []).find(x => x.id === id) : ((c.reports.find(r => r.id === rid) || {}).comments || []).find(x => x.id === id); }
 function fixMsg(kind, id, rid){
   const m = findItem(kind, id, rid); if (!m || !canFix(m)) return alert('送ってから1分を過ぎたため、編集できません');
-  $('#modalIn').innerHTML = `<h3 style="margin-top:0">${kind === 'm' ? 'メッセージ' : 'コメント'}を編集</h3><div class="muted" style="font-size:12px" id="fixT">${fixLeft(m)}まで編集できます</div>
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">${kind === 'm' ? 'メッセージ' : 'コメント'}を編集</h3><div class="muted" style="font-size:12px" id="fixT">送ってから1分以内なら直せます</div>
     <textarea id="fixIn" style="min-height:90px;margin-top:6px">${esc(m.text)}</textarea>
     <div class="row" style="justify-content:space-between;margin-top:10px"><button class="mini palB" title="歯式を入れる" onclick="openPalKeep($('#fixIn'))"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button><span class="row"><button onclick="closeModal()">やめる</button><button class="primary" onclick="saveFix('${kind}','${id}','${rid || ''}')">保存</button></span></div>`;
   openModal(); const t = $('#fixIn'); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
-  clearInterval(window._fixI); window._fixI = setInterval(() => { const e = $('#fixT'); if (!e || !$('#modal').classList.contains('on')) return clearInterval(window._fixI); e.textContent = canFix(m) ? fixLeft(m) + 'まで編集できます' : '1分を過ぎました（保存できません）'; }, 1000);
+  clearInterval(window._fixI); window._fixI = setInterval(() => { const e = $('#fixT'); if (!e || !$('#modal').classList.contains('on')) return clearInterval(window._fixI); e.textContent = canFix(m) ? '送ってから1分以内なら直せます' : '1分を過ぎました（保存できません）'; }, 1000);
 }
 function saveFix(kind, id, rid){
   const m = findItem(kind, id, rid), v = $('#fixIn').value.trim();
@@ -1189,10 +1258,10 @@ setInterval(() => {
 }, 5000);
 
 /* --- チャットへのリアクション（👍や顔文字で返す） --- */
-const RX = ['👍', '🙏', '😊', '👀', '✅', '🎉', '😂', '❤️'];
-const RX_KAO = ['(^^)', '(*^^*)', 'm(_ _)m', '(^_^;)', '(・∀・)', '(｀・ω・´)ゞ'];
+const RX = ['👍', '✅', '🙏'];
+const RX_KAO = [];
 const rxWho = k => k === 'sup' ? SUP_NAME : denName(k.slice(4));
-function rxBar(m){ return `<div class="rxBar" onclick="event.stopPropagation()">${RX.map(e => `<button onclick="toggleRx('${m.id}','${e}')">${e}</button>`).join('')}<span class="rxSep"></span>${RX_KAO.map(e => `<button class="kao" onclick="toggleRx('${m.id}','${e.replace(/'/g, "\\'")}')">${esc(e)}</button>`).join('')}</div>`; }
+function rxBar(m){ return `<div class="rxBar" onclick="event.stopPropagation()">${RX.map(e => `<button onclick="toggleRx('${m.id}','${e}')">${e}</button>`).join('')}${RX_KAO.map(e => `<button class="kao" onclick="toggleRx('${m.id}','${e.replace(/'/g, "\\'")}')">${esc(e)}</button>`).join('')}</div>`; }
 function rxChips(m){
   const r = m.reacts || {}, ks = Object.keys(r).filter(e => r[e].length); if (!ks.length) return '';
   return `<div class="rxChips">${ks.map(e => `<button class="${r[e].includes(readKey()) ? 'mine' : ''}" title="${esc(r[e].map(rxWho).join('、'))}" ${isDir() ? 'disabled' : `onclick="toggleRx('${m.id}','${e.replace(/'/g, "\\'")}')"`}>${esc(e)}${r[e].length > 1 ? ` <b>${r[e].length}</b>` : ''}</button>`).join('')}</div>`;
