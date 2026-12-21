@@ -114,6 +114,22 @@ button.warnBtn{background:#d97706;border-color:#d97706}
 .tchip small{color:#6366f1;font-size:11px}
 .rep .mo.pre{background:#f1f5f9;color:#64748b}
 .lm{color:#3730a3;font-weight:700}
+/* 歯式 */
+.pal{display:inline-grid;grid-template-columns:auto auto;vertical-align:middle;margin:0 3px;font-size:12px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums}
+.pal .q{padding:1px 3px;min-width:8px;min-height:14px;letter-spacing:.5px}
+.pal .ur,.pal .lr{text-align:right;border-right:1.5px solid currentColor}
+.pal .ur,.pal .ul{border-bottom:1.5px solid currentColor}
+.palPick{display:flex;flex-direction:column;align-items:center;overflow-x:auto}
+.palPick .pr{display:flex;align-items:center;gap:3px;padding:4px 0}
+.palPick .pr:first-child{border-bottom:2px solid #334155}
+.palPick .mid{width:2px;align-self:stretch;background:#334155;margin:0 4px}
+.palPick .lab{font-size:11px;color:var(--muted);width:30px;text-align:center}
+.pt{width:32px;height:34px;padding:0;font-weight:700}
+.pt.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.palPrev{margin-top:10px;padding:10px;background:#f8fafc;border-radius:8px;min-height:46px;display:flex;align-items:center;font-size:16px}
+.palPrev .pal{font-size:16px}
+.palB{font-size:12px;white-space:nowrap}
+@media (max-width:600px){.pt{width:26px;height:30px;font-size:12px}.palPick .lab{display:none}}
 /* chat */
 .chat{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
 .chat .chd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--navy)}
@@ -501,7 +517,7 @@ function tabProgress(c){
       <div class="grid3"><div><label>来院日</label><input type="date" id="rpDate" value="${new Date().toISOString().slice(0, 10)}"></div>
         <div><label>上顎ワイヤー</label><input id="rpWU" list="wl" value="${esc(last.wireU || '')}"></div><div><label>下顎ワイヤー</label><input id="rpWL" list="wl" value="${esc(last.wireL || '')}"></div></div>
       <datalist id="wl">${['.012 NiTi', '.014 NiTi', '.016 NiTi', '.016×.022 NiTi', '.017×.025 NiTi', '.016×.022 SS', '.017×.025 SS', '.019×.025 SS', '.017×.025 TMA'].map(w => `<option value="${w}">`).join('')}</datalist>
-      <label>処置・経過・相談したいこと</label><textarea id="rpText" placeholder="例：.016 NiTi に交換。上顎前歯のレベリングが進んできました。"></textarea>
+      <label>処置・経過・相談したいこと <button class="mini palB" onclick="openPal($('#rpText'))">歯式</button></label><textarea id="rpText" placeholder="例：.016 NiTi に交換。上顎前歯のレベリングが進んできました。"></textarea>
       <label>写真</label><div class="thumbs" id="rpThumbs"></div><div class="row" style="margin-top:8px"><button onclick="rpPick()">写真を追加…</button><span class="muted" style="font-size:12px">口腔内の正面・左右があると比べやすいです</span><span style="flex:1"></span><button class="primary" onclick="rpSend()">送る</button></div></div>` : '';
   // 正面の写真を並べて比較
   const firsts = c.reports.slice().sort((a, b) => a.date.localeCompare(b.date)).filter(r => r.photos.length);
@@ -510,9 +526,9 @@ function tabProgress(c){
     return `<div class="rep" id="rep_${r.id}"><div class="repH"><span class="rt">${esc(r.date.replace(/-/g, '/'))}</span>${st && r.date < st ? '<span class="mo pre">開始前</span>' : m != null ? `<span class="mo">${m < 0.3 ? '装置装着' : m.toFixed(1) + 'か月'}</span>` : ''}
         ${r.wireU ? `<span class="wchip">上 ${esc(r.wireU)}</span>` : ''}${r.wireL ? `<span class="wchip">下 ${esc(r.wireL)}</span>` : ''}<span style="flex:1"></span><span class="muted" style="font-size:12px">${esc(denName(c.dentist))}</span>
         ${!isSup() ? `<button class="mini danger" title="この報告を削除" onclick="rpDel('${r.id}')">削除</button>` : ''}</div>
-      ${r.text ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(r.text)}</div>` : ''}${r.photos.length ? `<div class="thumbs">${r.photos.map((p, i) => `<img src="${p}" onclick="lightbox(this.src)">`).join('')}</div>` : ''}
-      <div class="cmts">${cm.map(x => `<div class="cmt ${x.role}"><b>${esc(x.name)}</b><span class="muted">${fmtT(x.ts)}</span><div>${esc(x.text)}</div></div>`).join('')}
-        <div class="cmtIn"><input placeholder="${isSup() ? 'この経過にコメント・指導' : 'この経過にコメント'}（Enterで送信）" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();addCmt('${r.id}',this)}"><button class="mini" onclick="addCmt('${r.id}',this.previousElementSibling)">送信</button></div></div></div>`; }).join('')
+      ${r.text ? `<div style="white-space:pre-wrap;margin-top:4px">${rich(r.text)}</div>` : ''}${r.photos.length ? `<div class="thumbs">${r.photos.map((p, i) => `<img src="${p}" onclick="lightbox(this.src)">`).join('')}</div>` : ''}
+      <div class="cmts">${cm.map(x => `<div class="cmt ${x.role}"><b>${esc(x.name)}</b><span class="muted">${fmtT(x.ts)}</span><div>${rich(x.text)}</div></div>`).join('')}
+        <div class="cmtIn"><input placeholder="${isSup() ? 'この経過にコメント・指導' : 'この経過にコメント'}（Enterで送信）" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();addCmt('${r.id}',this)}"><button class="mini palB" title="歯式を入れる" onclick="openPal(this.previousElementSibling)">歯式</button><button class="mini" onclick="addCmt('${r.id}',this.parentNode.querySelector('input'))">送信</button></div></div></div>`; }).join('')
     : `<div class="muted">${canAdd ? 'まだ経過報告はありません。来院ごとに送ってください。' : '方針が共有されて治療が始まると、先生から経過報告が届きます。'}</div>`;
   return form + strip + `<div class="card"><h3>経過の記録${reps.length ? `<span class="muted" style="font-weight:400;font-size:12.5px">　${reps.length}回${st ? '・開始から ' + monthsFrom(st, reps[0].date).toFixed(1) + 'か月' : ''}</span>` : ''}</h3>${list}</div>`;
 }
@@ -541,10 +557,10 @@ function renderChat(){
   const msgs = S.msgs[c.id] || [], meRole = isSup() ? 'sup' : 'den', other = isSup() ? denName(c.dentist) : SUP_NAME;
   el.innerHTML = `<div class="chd">${esc(c.info.pid || '（ID未入力）')} のチャット<small>${esc(other)}と</small></div>
     <div class="msgs" id="msgs">${msgs.length ? msgs.map(m => m.role === 'sys' ? `<div class="msg sys"><div class="b">${esc(m.text)}・${fmtT(m.ts)}</div></div>`
-      : `<div class="msg ${m.role === meRole ? 'me' : ''}"><div class="who">${esc(m.name)}・${fmtT(m.ts)}</div><div class="b">${esc(m.text)}${(m.imgs || []).map((p, i) => `<img src="${p}" onclick="lightbox(S.msgs['${c.id}'].find(x=>x.id==='${m.id}').imgs[${i}])">`).join('')}</div></div>`).join('')
+      : `<div class="msg ${m.role === meRole ? 'me' : ''}"><div class="who">${esc(m.name)}・${fmtT(m.ts)}</div><div class="b">${rich(m.text)}${(m.imgs || []).map((p, i) => `<img src="${p}" onclick="lightbox(S.msgs['${c.id}'].find(x=>x.id==='${m.id}').imgs[${i}])">`).join('')}</div></div>`).join('')
       : `<div class="empty" style="padding:20px">まだメッセージはありません。</div>`}</div>
     ${UI.pend.length ? `<div class="pend">${UI.pend.map((p, i) => `<span><img src="${p}"><button onclick="UI.pend.splice(${i},1);renderChat()">×</button></span>`).join('')}</div>` : ''}
-    ${c.status === 'draft' ? `<div class="cin muted" style="font-size:12.5px">提出すると、監修医とチャットできます。</div>` : `<div class="cin" ondragover="event.preventDefault()" ondrop="chatDrop(event)"><button class="att" title="写真を添付" onclick="chatAttach()">📎</button>
+    ${c.status === 'draft' ? `<div class="cin muted" style="font-size:12.5px">提出すると、監修医とチャットできます。</div>` : `<div class="cin" ondragover="event.preventDefault()" ondrop="chatDrop(event)"><button class="att" title="写真を添付" onclick="chatAttach()">📎</button><button class="att palB" title="歯式を入れる" onclick="openPal($('#chatIn'))">歯式</button>
       <textarea id="chatIn" rows="1" placeholder="メッセージ（Enterで送信・Shift+Enterで改行）" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendMsg()}"></textarea><button class="primary" onclick="sendMsg()">送信</button></div>`}`;
   const t = $('#chatIn'); if (t) t.value = keep;
   scrollChat();
@@ -559,6 +575,44 @@ function sendMsg(){
   UI.pend = []; t.value = ''; c.updated = now(); markRead(c); save(true); renderChat(); renderList();
 }
 
+/* --- 歯式（Palmer）：文中に [[P:UR32,UL3]] の形で入れて、十字の歯式で表示する --- */
+const PQ = ['UR', 'UL', 'LR', 'LL'];
+const PAL_RE = /\[\[P:([A-Z0-9,]*)\]\]/g;
+function palParse(code){ const o = {UR:'', UL:'', LR:'', LL:''}; code.split(',').forEach(p => { const q = p.slice(0, 2); if (o[q] !== undefined) o[q] = p.slice(2); }); return o; }
+function palSort(q, t){ const ord = c => /\d/.test(c) ? +c : 'ABCDE'.indexOf(c) + 0.5; return [...new Set(t.split(''))].sort((a, b) => ord(a) - ord(b)).join(''); }
+function palHtml(o){ const r = q => esc(palSort(q, o[q] || '').split('').reverse().join('')), l = q => esc(palSort(q, o[q] || ''));
+  return `<span class="pal" title="歯式"><span class="q ur">${r('UR')}</span><span class="q ul">${l('UL')}</span><span class="q lr">${r('LR')}</span><span class="q ll">${l('LL')}</span></span>`; }
+function palPlain(o){ return PQ.filter(q => o[q]).map(q => ({UR:'右上', UL:'左上', LR:'右下', LL:'左下'})[q] + palSort(q, o[q])).join('・'); }
+function rich(t){ return esc(t).replace(PAL_RE, (m, code) => palHtml(palParse(code))); }
+let PAL = null;
+function openPal(target){
+  PAL = {target, sel:{UR:'', UL:'', LR:'', LL:''}, deci:false};
+  drawPal(); openModal();
+}
+function drawPal(){
+  const P = PAL, teeth = P.deci ? ['E', 'D', 'C', 'B', 'A'] : ['8', '7', '6', '5', '4', '3', '2', '1'];
+  const btn = (q, t) => `<button class="pt ${P.sel[q].includes(t) ? 'on' : ''}" onclick="palTog('${q}','${t}')">${t}</button>`;
+  const side = (q, rev) => (rev ? teeth : teeth.slice().reverse()).map(t => btn(q, t)).join('');
+  const any = PQ.some(q => P.sel[q]);
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">歯式を入れる</h3>
+    <div class="row" style="gap:6px;margin-bottom:8px"><button class="mini ${P.deci ? '' : 'primary'}" onclick="PAL.deci=false;drawPal()">永久歯</button><button class="mini ${P.deci ? 'primary' : ''}" onclick="PAL.deci=true;drawPal()">乳歯</button>
+      <span class="muted" style="font-size:12px">押した歯をまとめて1つの歯式にします（永久歯と乳歯を混ぜても可）</span></div>
+    <div class="palPick"><div class="pr"><span class="lab">右上</span>${side('UR', true)}<span class="mid"></span>${side('UL', false)}<span class="lab">左上</span></div>
+      <div class="pr bot"><span class="lab">右下</span>${side('LR', true)}<span class="mid"></span>${side('LL', false)}<span class="lab">左下</span></div></div>
+    <div class="row" style="gap:4px;margin-top:8px;flex-wrap:wrap"><span class="muted" style="font-size:12px">よく使う：</span>${[['上下3-3', 'UR321,UL123,LR321,LL123'], ['上顎7-7', 'UR7654321,UL1234567'], ['下顎7-7', 'LR7654321,LL1234567'], ['上下4番', 'UR4,UL4,LR4,LL4'], ['上下8番', 'UR8,UL8,LR8,LL8']].map(([n, c]) => `<button class="mini" onclick="PAL.sel=Object.assign({UR:'',UL:'',LR:'',LL:''},palParse('${c}'));drawPal()">${n}</button>`).join('')}
+      <button class="mini" onclick="PAL.sel={UR:'',UL:'',LR:'',LL:''};drawPal()">クリア</button></div>
+    <div class="palPrev">${any ? `${palHtml(P.sel)}<span class="muted" style="margin-left:10px">${esc(palPlain(P.sel))}</span>` : '<span class="muted">歯を押してください</span>'}</div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button onclick="closeModal()">やめる</button><button class="primary" ${any ? '' : 'disabled'} onclick="palInsert()">入れる</button></div>`;
+}
+function palTog(q, t){ const s = PAL.sel[q]; PAL.sel[q] = s.includes(t) ? s.replace(t, '') : s + t; drawPal(); }
+function palInsert(){
+  const P = PAL, code = '[[P:' + PQ.filter(q => P.sel[q]).map(q => q + palSort(q, P.sel[q])).join(',') + ']]', el = P.target; closeModal();
+  if (!el) return;
+  const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? el.value.length, pre = el.value.slice(0, a), post = el.value.slice(b);
+  const ins = (pre && !/\s$/.test(pre) ? ' ' : '') + code + ' ';
+  el.value = pre + ins + post; el.focus(); const pos = (pre + ins).length; try { el.setSelectionRange(pos, pos); } catch(e){}
+  el.dispatchEvent(new Event('input'));
+}
 /* --- モーダル --- */
 function openModal(){ $('#modal').classList.add('on'); $('#modal').classList.remove('lb'); }
 function closeModal(){ $('#modal').classList.remove('on', 'lb'); }
@@ -604,8 +658,8 @@ function seed(){
   c4.dx.shared = Object.assign({}, c4.dx); c4.dx.sharedAt = T(238);
   c4.reports = [
     {id:'r1', date:D(215), wireU:'.014 NiTi', wireL:'.014 NiTi', text:'上下装置装着。4番は抜歯済み。', photos:[fakeIo({t:'装置装着', b:1}, .95)], ts:T(215), comments:[{id:'k1', role:'sup', name:SUP_NAME, text:'きれいに付いています。3番はブラケットだけ付けて、まだワイヤーには入れなくてOKです。', ts:T(214)}]},
-    {id:'r2', date:D(185), wireU:'.016 NiTi', wireL:'.014 NiTi', text:'上顎を.016に交換。右上3番が少し下がってきた。', photos:[fakeIo({t:'1か月', b:1}, .75)], ts:T(185), comments:[{id:'k2', role:'den', name:'田中先生', text:'3番を牽引し始めるタイミングはいつ頃がよいでしょうか？', ts:T(185) + 3600e3}, {id:'k3', role:'sup', name:SUP_NAME, text:'次回、エラスティックチェーンで3番の牽引を始めてください。力は弱めで。', ts:T(184)}]},
-    {id:'r3', date:D(150), wireU:'.016 NiTi', wireL:'.016 NiTi', text:'3番の牽引開始（パワーチェーン）。TAD埋入の予定を立てたい。', photos:[fakeIo({t:'2か月', b:1}, .55)], ts:T(150), comments:[{id:'k4', role:'sup', name:SUP_NAME, text:'TADは上顎5-6番間の頬側でお願いします。埋入したら写真を送ってください。', ts:T(149)}]},
+    {id:'r2', date:D(185), wireU:'.016 NiTi', wireL:'.014 NiTi', text:'上顎を.016に交換。右上3番が少し下がってきた。', photos:[fakeIo({t:'1か月', b:1}, .75)], ts:T(185), comments:[{id:'k2', role:'den', name:'田中先生', text:'3番を牽引し始めるタイミングはいつ頃がよいでしょうか？', ts:T(185) + 3600e3}, {id:'k3', role:'sup', name:SUP_NAME, text:'次回、エラスティックチェーンで [[P:UR3]] の牽引を始めてください。力は弱めで。', ts:T(184)}]},
+    {id:'r3', date:D(150), wireU:'.016 NiTi', wireL:'.016 NiTi', text:'3番の牽引開始（パワーチェーン）。TAD埋入の予定を立てたい。', photos:[fakeIo({t:'2か月', b:1}, .55)], ts:T(150), comments:[{id:'k4', role:'sup', name:SUP_NAME, text:'TADは [[P:UR56,UL56]] 間の頬側でお願いします。埋入したら写真を送ってください。', ts:T(149)}]},
     {id:'r4', date:D(95), wireU:'.017×.025 NiTi', wireL:'.016×.022 NiTi', text:'レベリングほぼ完了。TAD埋入（上顎左右5-6番間）。', photos:[fakeIo({t:'4か月', b:1}, .3)], ts:T(95), comments:[{id:'k5', role:'sup', name:SUP_NAME, text:'いい位置です。次回から.019×.025 SSにして前歯の後方移動（AR）に入りましょう。', ts:T(94)}]},
     {id:'r5', date:D(60), wireU:'.019×.025 SS', wireL:'.017×.025 SS', text:'SSに交換、TADからパワーチェーンでAR開始。', photos:[fakeIo({t:'5か月', b:1}, .15)], ts:T(60), comments:[]},
     {id:'r6', date:D(2), wireU:'.019×.025 SS', wireL:'.017×.025 SS', text:'抜歯スペースが残り2mmほど。前歯が少し挺出気味に見えます。', photos:[fakeIo({t:'7か月', b:1}, .05)], ts:T(2), comments:[{id:'k6', role:'den', name:'田中先生', text:'このまま続けて大丈夫でしょうか？', ts:T(2) + 600e3}]},
