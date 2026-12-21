@@ -198,6 +198,9 @@ header .bell .bn{position:absolute;top:-5px;right:-6px;background:#ef4444;color:
 .dsign{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px;margin-top:16px;font-size:11px}.dsign div{border-bottom:1px solid #475569;padding:16px 2px 3px}
 .docPg .pal{font-family:system-ui,sans-serif}
 @media print{.docPg{min-height:auto;padding:0;page-break-after:always;break-after:page}.docPg:last-child{page-break-after:auto}.pvPage.docPg{margin:0}}
+.edTag{font-size:11.5px;color:#92400e;background:#fef3c7;border-radius:10px;padding:2px 9px;margin-right:8px;cursor:help;white-space:nowrap}
+.edMini{font-size:10.5px;color:#92400e;background:#fef3c7;border-radius:8px;padding:0 6px;margin-left:6px}
+.editBar{border-color:#fcd34d;background:#fffbeb}
 /* chat */
 .chat{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
 .chat .chd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--navy)}
@@ -391,7 +394,7 @@ function listShown(){
 function listItem(c){ const u = unread(c), miss = missing(c).length;
       return `<div class="ci ${c.id === UI.caseId ? 'on' : ''}" onclick="openCase('${c.id}')"><div class="t">${esc(pname(c))}${c.info.pid && c.info.name ? `<small class="pidS">${esc(c.info.pid)}</small>` : ''}${u ? `<span class="badge">${u}</span>` : ''}</div>
         <div class="s">${phaseSel(c)}${seeAll() ? `<span>${esc(denName(c.dentist))}</span>` : ''}${c.info.age ? `<span>${esc(c.info.age)}歳</span>` : ''}${c.treatStartDate ? `<span class="lm">開始${treatMonths(c).toFixed(1)}か月</span>` : ''}</div>
-        <div class="s">${esc((c.info.cc || '').slice(0, 24))}</div>${miss ? warnIco(c) : ''}</div>`; }
+        <div class="s">${esc((c.info.cc || '').slice(0, 24))}${edRecent(c) ? '<span class="edMini">編集済み</span>' : ''}</div>${miss ? warnIco(c) : ''}</div>`; }
 function renderListItems(){
   const shown = listShown(), el = $('#listItems'); if (!el) return;
   let h = '';
@@ -416,7 +419,7 @@ function renderList(){
   renderListItems();
   if (keepFocus){ const i = $('#listQ'); i.focus(); i.setSelectionRange(pos, pos); }
 }
-function openCase(id){ UI.caseId = id; UI.setId = 'base'; const c = curCase(); UI.tab = (isDen() && ['draft', 'needmore'].includes(c.status)) ? 'data' : (isSup() && ['submitted', 'reviewing'].includes(c.status) ? 'data' : UI.tab || 'data'); UI.pend = []; UI.mpane = 'main'; render(); }
+function openCase(id){ if (UI.editBase && UI.editBase !== id) cancelEditBase(); UI.caseId = id; UI.setId = 'base'; const c = curCase(); UI.tab = (isDen() && ['draft', 'needmore'].includes(c.status)) ? 'data' : (isSup() && ['submitted', 'reviewing'].includes(c.status) ? 'data' : UI.tab || 'data'); UI.pend = []; UI.mpane = 'main'; render(); }
 
 function renderMain(){
   const c = curCase(), el = $('#mainPane');
@@ -504,13 +507,19 @@ function notifySet(id){
   c.updated = now(); save(true); renderChat(); renderList(); alert('監修医に知らせました（チャットに送りました）');
 }
 function tabDataBase(c){
-  const edit = isDen() && ['draft', 'needmore'].includes(c.status), miss = missing(c), tot = reqTotal(), req = c.requests || [];
+  const pre = ['draft', 'needmore'].includes(c.status), editing = isDen() && !pre && UI.editBase === c.id;
+  const edit = isDen() && (pre || editing), miss = missing(c), tot = reqTotal(), req = c.requests || [];
   let h = '';
+  if (!pre && isDen()) h += editing
+    ? `<div class="card submitBar editBar"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>✎ 提出した内容を編集中</b><span class="row"><button onclick="cancelEditBase()">やめる（元に戻す）</button><button class="primary" onclick="finishEditBase()">編集を保存</button></span></div>
+        <div class="muted" style="font-size:12px;margin-top:4px">保存すると、監修医の画面に「編集済み」と日時が出て、チャットにも何を直したかが届きます。</div></div>`
+    : `<div class="row" style="justify-content:flex-end;margin-bottom:8px">${edRecent(c) ? editedTag(c) : ''}<button onclick="startEditBase()">✎ 提出した内容を編集</button></div>`;
+  else if (edRecent(c)) h += `<div class="row" style="justify-content:flex-end;margin-bottom:8px">${editedTag(c)}</div>`;
   if (isDen() && c.status === 'needmore') h += `<div class="alert warn"><b>監修医から追加資料の依頼があります。</b><br>${req.map(k => esc(PHOTO_NAME[k] || k)).join('、')}${c.reqNote ? `<br>${esc(c.reqNote)}` : ''}<br>黄色の枠の資料を入れて「再提出」を押してください。</div>`;
   if (seeAll() && c.status !== 'draft' && miss.length) h += `<div class="alert warn"><b>⚠ 足りない資料があるまま提出されています（${miss.length}件）</b><br>${miss.map(esc).join('、')}${c.missingReason ? `<br>理由：${esc(c.missingReason)}` : ''}</div>`;
   if (isDen() && !['draft', 'needmore'].includes(c.status) && miss.length) h += `<div class="alert warn">足りない資料があるまま提出しています：${miss.map(esc).join('、')}</div>`;
   if (isSup() && c.status === 'needmore') h += `<div class="alert warn">追加資料を依頼中です：${req.map(k => esc(PHOTO_NAME[k] || k)).join('、')}</div>`;
-  if (edit){
+  if (edit && pre){
     h += `<div class="card submitBar"><div class="row" style="justify-content:space-between"><b>提出に必要な項目</b><span class="${miss.length ? '' : 'muted'}">${tot - miss.length} / ${tot}</span></div>
       <div class="prog"><div style="width:${(tot - miss.length) / tot * 100}%"></div></div>
       ${miss.length ? `<div class="missList">⚠ 足りないもの：${miss.map(esc).join('、')}<br><span class="muted">やむを得ない場合は、足りないまま提出することもできます。</span></div>` : '<div style="color:var(--ok);font-size:13px">すべてそろいました。提出できます。</div>'}
@@ -566,7 +575,7 @@ async function bulkAdd(fs){
   if (fs.length) alert('空いている枠に、ファイル名の順で入れました。違う枠に入ったものは、正しい枠にドラッグし直してください。');
 }
 document.addEventListener('dragover', e => { if (e.target.closest && !e.target.closest('.slot, .cin, #chatPane')) e.preventDefault(); });
-document.addEventListener('drop', e => { if (e.defaultPrevented) return; const c = curCase(); if (!c || !isDen() || (cs(c) === c && !['draft', 'needmore'].includes(c.status)) || UI.tab !== 'data' || (e.target.closest && e.target.closest('#chatPane'))) return; e.preventDefault(); const all = [...e.dataTransfer.files], sc = all.filter(isScanFile), fs = all.filter(f => f.type.startsWith('image/')); if (sc.length) addScans(sc); if (fs.length && !(e.target.closest && e.target.closest('#exCard'))) bulkAdd(fs); else if (fs.length) addExtras(fs); });
+document.addEventListener('drop', e => { if (e.defaultPrevented) return; const c = curCase(); if (!c || !isDen() || (cs(c) === c && !['draft', 'needmore'].includes(c.status) && UI.editBase !== c.id) || UI.tab !== 'data' || (e.target.closest && e.target.closest('#chatPane'))) return; e.preventDefault(); const all = [...e.dataTransfer.files], sc = all.filter(isScanFile), fs = all.filter(f => f.type.startsWith('image/')); if (sc.length) addScans(sc); if (fs.length && !(e.target.closest && e.target.closest('#exCard'))) bulkAdd(fs); else if (fs.length) addExtras(fs); });
 
 function newCase(){
   const c = {id:uid(), dentist:myDen(), status:'draft', info:{}, photos:{}, dx:{}, reports:[], requests:[], created:now(), updated:now()};
@@ -722,6 +731,26 @@ async function dlAll(){
     if (P !== c && P.note) files.push({name:`${dir}/メモ.txt`, data:new TextEncoder().encode('\ufeff' + P.note)});
   }
   dlBlob(makeZip(files), `${tag}_提出データ.zip`);
+}
+
+/* --- 提出後の編集（編集済みと日時を残す） --- */
+const edRecent = c => c.editedAt && Date.now() - c.editedAt < 7 * 864e5;
+const baseSnap = c => JSON.stringify({info:c.info, photos:c.photos, extras:(c.extras || []).map(x => [x.id, x.cap, x.src.length]), scans:(c.scans || []).map(x => [x.id, x.jaw, x.name])});
+function editedTag(c){ return `<span class="edTag" title="${esc((c.editLog || []).slice(-5).reverse().map(e => fmtT(e.ts) + ' ' + e.by + '：' + e.what).join('\n'))}">編集済み ${fmtT(c.editedAt)}${c.editedBy ? '（' + esc(c.editedBy) + '）' : ''}</span>`; }
+function startEditBase(){ const c = curCase(); UI.editBase = c.id; UI.editSnap = JSON.parse(JSON.stringify({info:c.info, photos:c.photos, extras:c.extras || [], scans:(c.scans || []).map(x => Object.assign({}, x))})); UI.editSnap.key = baseSnap(c); renderMain(); }
+function cancelEditBase(){ const c = curCase(), sn = UI.editSnap; if (sn){ c.info = sn.info; c.photos = sn.photos; c.extras = sn.extras; c.scans = sn.scans; save(true); } UI.editBase = null; UI.editSnap = null; renderMain(); renderList(); }
+function finishEditBase(){
+  const c = curCase(), sn = UI.editSnap; UI.editBase = null; UI.editSnap = null;
+  if (!sn || baseSnap(c) === sn.key){ renderMain(); return; }
+  const ch = [];
+  TEXT_FIELDS.forEach(([k, n]) => { if ((sn.info[k] || '') !== (c.info[k] || '')) ch.push(n); });
+  PHOTO_GROUPS.forEach(g => g.items.forEach(([k]) => { if ((sn.photos[k] || '') !== (c.photos[k] || '')) ch.push(PHOTO_NAME[k]); }));
+  if (JSON.stringify((sn.extras || []).map(x => [x.id, x.cap])) !== JSON.stringify((c.extras || []).map(x => [x.id, x.cap]))) ch.push('その他の写真');
+  if (JSON.stringify((sn.scans || []).map(x => [x.id, x.jaw])) !== JSON.stringify((c.scans || []).map(x => [x.id, x.jaw]))) ch.push('3Dデータ');
+  const what = ch.join('、') || '内容';
+  c.editedAt = now(); c.editedBy = myName(); (c.editLog = c.editLog || []).push({ts:c.editedAt, by:myName(), what});
+  c.updated = now(); addSys(c, `${myName()}が提出した内容を編集しました（${what}）`);
+  save(true); render();
 }
 
 /* --- 追加資料の依頼（監修医） --- */
