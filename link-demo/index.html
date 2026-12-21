@@ -221,6 +221,7 @@ header .bell .bn{position:absolute;top:-5px;right:-6px;background:#ef4444;color:
 .rxChips button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:0 8px;font-size:13px;line-height:22px}
 .rxChips button.mine{background:#e8efff;border-color:var(--accent)}
 .rxChips button b{font-size:11px;color:#475569}
+.slots.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 /* chat */
 .chat{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
 .chat .chd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--navy);text-align:center}
@@ -495,7 +496,7 @@ function tabData(c){
       <div class="row">${edit ? `<button class="mini" onclick="setForm('${P.id}')">日付・名前を直す</button><button class="mini danger" onclick="delSet('${P.id}')">削除</button><button class="mini primary" onclick="notifySet('${P.id}')">監修医に知らせる</button>` : `<button class="mini" onclick="dlAll()">↓ まとめてダウンロード</button>`}</div></div>
       ${edit ? `<label>メモ</label><textarea oninput="cs().note=this.value;curCase().updated=now();save()" placeholder="例：動的治療終了。保定装置を装着しました。">${esc(P.note || '')}</textarea>` : P.note ? `<div style="white-space:pre-wrap;margin-top:6px">${rich(P.note)}</div>` : ''}</div>
     <div class="card"><h3>写真・レントゲン</h3>${edit ? `<div class="muted" style="margin-bottom:6px">この時点の写真を入れてください（枠を押す・ドラッグ・<button class="mini" onclick="pickBulk()">まとめて追加…</button>）。全部そろっていなくても大丈夫です。</div>` : ''}
-      ${PHOTO_GROUPS.map(g => `<div class="grpT">${g.t}</div><div class="slots">${g.items.map(([k, n]) => slotHtml(c, k, n, 0, edit, false)).join('')}</div>`).join('')}</div>`
+      ${PHOTO_GROUPS.map(g => `<div class="grpT">${g.t}</div><div class="slots g3">${g.items.map(([k, n]) => slotHtml(c, k, n, 0, edit, false)).join('')}</div>`).join('')}</div>`
     + extrasCard(c, edit) + scansCard(c, edit);
 }
 function setForm(id){
@@ -549,7 +550,7 @@ function tabDataBase(c){
     : `<div class="kv">${TEXT_FIELDS.map(([k, n]) => `<div>${esc(n)}</div><div style="white-space:pre-wrap">${esc(c.info[k] || '—')}</div>`).join('')}</div>`}</div>`;
   h += `<div class="card"><h3>写真・レントゲン</h3>${edit ? `<div class="muted" style="margin-bottom:6px">枠を押すか、画像をドラッグして入れてください。iPhoneでも一眼レフの写真でも大丈夫です（自動で縮小し、位置情報などは消えます）。
       <button class="mini" onclick="pickBulk()">まとめて追加…</button></div>` : ''}
-    ${PHOTO_GROUPS.map(g => `<div class="grpT">${g.t}</div><div class="slots">${g.items.map(([k, n, r]) => slotHtml(c, k, n, r, edit, req.includes(k))).join('')}</div>`).join('')}</div>`;
+    ${PHOTO_GROUPS.map(g => `<div class="grpT">${g.t}</div><div class="slots g3">${g.items.map(([k, n, r]) => slotHtml(c, k, n, r, edit, req.includes(k))).join('')}</div>`).join('')}</div>`;
   h += extrasCard(c, edit) + scansCard(c, edit);
   return h;
 }
