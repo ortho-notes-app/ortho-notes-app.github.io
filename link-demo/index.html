@@ -197,11 +197,23 @@ const phaseText = c => phaseOf(c) === 'その他' ? (c.phaseOther || 'その他'
 function autoPhase(c, p){ if (PHASES.indexOf(phaseOf(c)) <= PHASES.indexOf(p) && PHASES.indexOf(phaseOf(c)) < 3) c.phase = p; }
 function phaseSel(c){
   if (c.status === 'draft') return `<span class="st draft">下書き</span>`;
-  return `<select class="phSel ${PHASE_CLS[phaseOf(c)]}" title="ステータスを変える" onclick="event.stopPropagation()" onchange="setPhase('${c.id}',this.value)">${PHASES.map(p => `<option value="${p}" ${phaseOf(c) === p ? 'selected' : ''}>${p === 'その他' && phaseOf(c) === 'その他' ? esc(c.phaseOther || 'その他') : p === 'その他' ? 'その他（自由記載）…' : p}</option>`).join('')}</select>${c.status === 'needmore' ? '<span class="st needmore">追加資料待ち</span>' : ''}`;
+  return `<select class="phSel ${PHASE_CLS[phaseOf(c)]}" title="ステータスを変える" onclick="event.stopPropagation()" onchange="setPhase('${c.id}',this.value)">${PHASES.map(p => `<option value="${p}" ${phaseOf(c) === p ? 'selected' : ''}>${p === 'その他' && phaseOf(c) === 'その他' ? esc(c.phaseOther || 'その他') : p === 'その他' ? 'その他（自由記載）…' : p}</option>`).join('')}${phaseOf(c) === 'その他' ? '<option value="__edit">✎ 書き直す…</option>' : ''}</select>${c.status === 'needmore' ? '<span class="st needmore">追加資料待ち</span>' : ''}`;
+}
+// 「その他」：自由に書けるウィンドウを出す（ブラウザの入力ダイアログは環境によって出ないため使わない）
+function openPhaseOther(c){
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">ステータスを自由に書く</h3><div class="muted">${esc(c.info.pid || '')}</div>
+    <input id="phOther" maxlength="20" placeholder="例：拡大中、TAD埋入待ち、保定前チェック" value="${esc(c.phase === 'その他' ? c.phaseOther || '' : '')}" onkeydown="if(event.key==='Enter'&&!event.isComposing)saveOther('${c.id}')" style="margin-top:8px">
+    <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:8px">${['拡大中', 'TAD埋入待ち', '抜歯待ち', '中断中', '経過観察'].map(x => `<button class="mini" onclick="$('#phOther').value='${x}'">${x}</button>`).join('')}</div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="closeModal()">やめる</button><button class="primary" onclick="saveOther('${c.id}')">決定</button></div>`;
+  openModal(); setTimeout(() => $('#phOther').focus(), 30);
+}
+function saveOther(id){
+  const c = S.cases.find(x => x.id === id), t = $('#phOther').value.trim(); if (!t) return $('#phOther').focus();
+  c.phase = 'その他'; c.phaseOther = t; c.updated = now(); addSys(c, `${myName()}がステータスを「${t}」に変更しました`); closeModal(); save(true); render();
 }
 function setPhase(id, v){
   const c = S.cases.find(x => x.id === id); if (!c) return;
-  if (v === 'その他'){ const t = prompt('ステータスを入力してください（例：拡大中、TAD埋入待ち）', c.phaseOther || ''); if (t === null){ render(); return; } c.phaseOther = t.trim() || 'その他'; }
+  if (v === 'その他' || v === '__edit'){ renderList(); if (curCase()) renderMain(); return openPhaseOther(c); }
   c.phase = v; c.updated = now(); addSys(c, `${myName()}がステータスを「${phaseText(c)}」に変更しました`); save(true); render();
 }
 const STATUS = {draft:'下書き', submitted:'新規提出', needmore:'追加資料待ち', reviewing:'診断中', shared:'方針共有済み', treating:'治療中'};
