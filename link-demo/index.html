@@ -208,7 +208,7 @@ header .bell .bn{position:absolute;top:-5px;right:-6px;background:#ef4444;color:
 .rnote{font-size:10.5px;font-weight:400;color:#6b7280;margin-left:8px}
 /* chat */
 .chat{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
-.chat .chd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--navy)}
+.chat .chd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--navy);text-align:center}
 .chat .chd small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
 .msgs{flex:1;overflow:auto;padding:12px;background:#f7f8fc}
 .msg{max-width:86%;margin-bottom:10px}
@@ -854,7 +854,7 @@ function renderChat(){
   el.ondragleave = e => { if (!el.contains(e.relatedTarget)) el.classList.remove('drag'); };
   el.ondrop = e => { el.classList.remove('drag'); if (isDir() || c.status === 'draft') return; chatDrop(e); };
   const msgs = S.msgs[c.id] || [], meRole = isSup() ? 'sup' : isDen() ? 'den' : '-', other = isSup() ? denName(c.dentist) : SUP_NAME;
-  el.innerHTML = `<div class="chd">${esc(pname(c))} のチャット<small>${esc(other)}と</small></div>
+  el.innerHTML = `<div class="chd">${esc(pname(c))}<small>${esc(other)}</small></div>
     <div class="msgs" id="msgs">${msgs.length ? msgs.map(m => m.role === 'sys' ? `<div class="msg sys"><div class="b">${esc(m.text)}・${fmtT(m.ts)}</div></div>`
       : m.deleted ? `<div class="msg ${m.role === meRole ? 'me' : ''}"><div class="who">${esc(m.name)}・${fmtT(m.ts)}</div><div class="b delB">メッセージは削除されました</div></div>`
       : `<div class="msg ${m.role === meRole ? 'me' : ''}"><div class="who">${esc(m.name)}・${fmtT(m.ts)}${m.editedAt ? ' <span class="edM">（編集済み）</span>' : ''}${m.role === meRole && seenBy(c, m.ts) ? ' <span class="rd">既読</span>' : ''}${m.role === meRole && canFix(m) ? `<span class="fixOps"><button onclick="fixMsg('m','${m.id}')">編集</button><button onclick="delMsg('m','${m.id}')">削除</button><span class="fixLeft">${fixLeft(m)}</span></span>` : ''}</div><div class="b">${rich(m.text)}${(m.imgs || []).map((p, i) => `<img src="${p}" onclick="lightbox(S.msgs['${c.id}'].find(x=>x.id==='${m.id}').imgs[${i}])">`).join('')}</div></div>`).join('')
