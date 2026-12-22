@@ -296,20 +296,56 @@ header .bell .bn{position:absolute;top:-5px;right:-6px;background:#ef4444;color:
 /* mobile */
 .mnav{display:none}
 @media (max-width:900px){
-  .app{grid-template-columns:1fr;height:calc(100vh - 52px - 27px - 54px)}
+  header{display:none}
+  #mhead{display:flex!important}
+  .banner .bl{display:none}.banner .bs{display:inline!important}
+  .banner{font-size:11px;padding:3px 10px}
+  html,body{height:100%;overflow:hidden}
+  body{display:flex;flex-direction:column;height:100dvh}
+  #mhead,.banner{flex:none}
+  .app{grid-template-columns:1fr;flex:1;min-height:0;height:auto}
   .app>.pane{display:none}.app>.pane.mon{display:flex;flex-direction:column}
-  .main.mon{display:block!important}
-  .mnav{display:flex;position:fixed;left:0;right:0;bottom:0;height:54px;background:#fff;border-top:1px solid var(--line)}
-  .mnav button{flex:1;border:none;border-radius:0;font-size:13px}
-  .mnav button.on{color:var(--accent);font-weight:700}
+  .main.mon{display:block!important;padding:12px 12px 90px}
   .grid2,.grid3{grid-template-columns:1fr}
-  header .hbtn.wide{display:none}
-  header .logo{font-size:14px}
-  .roleSw{display:none}
-  #roleSel{display:block!important}
-  header .wideT{display:none} header .narT{display:inline!important}
-  .banner{font-size:11px;padding:4px 10px}
+  input,textarea,select{font-size:16px}
+  .ci{padding:12px 14px}.ci .t{font-size:16px}
+  .chead{gap:6px;margin-bottom:8px}.chead h2{display:none}
+  .chead .pidS{display:none}
+  .tabs{position:sticky;top:-12px;z-index:4;background:var(--bg);margin:0 -12px 12px;padding:0 4px;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{padding:10px 12px;white-space:nowrap;font-size:14px}
+  .card{padding:12px;border-radius:12px}
+  .chat .chd{display:none}
+  .cin{padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  .cin textarea{font-size:16px}
+  .msg{max-width:92%}
+  .mAct.on{display:flex!important}
+  .mAct{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,255,255,.96);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom));display:flex;gap:8px;backdrop-filter:blur(6px)}
+  .mAct button{flex:1;padding:12px;font-size:15px;border-radius:10px}
+  .chead>button{display:none}
+  .lhead>.row:first-child>b{display:none}
+  .lhead>.row:first-child{justify-content:flex-end!important}
+  .slot .cap{font-size:10.5px}
+  .rpBtns{flex-direction:column;align-items:stretch!important}.rpBtns button{width:100%;padding:10px}
+  .gal{height:calc(100dvh - 24px)}.galNav{display:none}
+  #modal .in{border-radius:16px 16px 0 0;max-height:88dvh}
+  #modal:not(.lb){align-items:flex-end;padding:0}
+  #modal:not(.lb) .in{max-width:100%}
+  .annBar{gap:2px}.annBar button{min-width:30px;padding:4px 6px}
+  .setBar{flex-wrap:nowrap;overflow-x:auto}
+  .setBar button{flex:none}
+  .dashTab td:nth-child(5),.dashTab th:nth-child(5){display:none}
 }
+#mhead{display:none;height:50px;background:var(--navy);color:#fff;align-items:center;gap:4px;padding:0 6px;z-index:30}
+#mhead .mt{flex:1;text-align:center;font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mhead .mt small{display:block;font-size:10.5px;font-weight:400;color:#c7d2fe}
+#mhead button{background:transparent;border:none;color:#fff;font-size:20px;width:42px;height:42px;padding:0;position:relative;border-radius:10px}
+#mhead button:active{background:rgba(255,255,255,.15)}
+#mhead .bn{position:absolute;top:4px;right:2px;background:#ef4444;color:#fff;border-radius:9px;font-size:10px;font-weight:700;padding:0 4px;min-width:15px;line-height:15px}
+.banner .bs{display:none}
+.mAct{display:none}
+.mSheet button.rl{display:block;width:100%;text-align:left;padding:12px;margin-bottom:6px;font-size:15px}
+.mSheet button.rl.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 #roleSel{display:none;width:auto;padding:4px 8px;font-size:13px;border-radius:8px}
 header .narT{display:none}
 .cin button.primary{white-space:nowrap}
@@ -325,13 +361,14 @@ header .narT{display:none}
   <button class="hbtn wide" onclick="openOther()" title="もう一方の役のタブを開きます">もう一方の役を別タブで開く</button>
   <button class="hbtn" onclick="resetDemo()"><span class="wideT">初期状態に戻す</span><span class="narT">リセット</span></button>
 </header>
-<div class="banner">デモ版です。データはこのブラウザの中だけに保存され、外には送られません。<b>実際の患者さんの写真や個人情報は入れないでください。</b></div>
+<div id="mhead"></div>
+<div class="banner"><span class="bl">デモ版です。データはこのブラウザの中だけに保存され、外には送られません。<b>実際の患者さんの写真や個人情報は入れないでください。</b></span><span class="bs">デモ版：<b>実際の患者さんの情報は入れないでください</b></span></div>
 <div class="app" id="app">
   <div class="pane list" id="listPane"></div>
   <div class="pane main" id="mainPane"></div>
   <div class="pane chat" id="chatPane"></div>
 </div>
-<div class="mnav" id="mnav"></div>
+<div class="mAct" id="mAct"></div>
 <div id="modal" onclick="if(event.target===this&&!ANN)closeModal()"><div class="in" id="modalIn"></div></div>
 
 <script>
@@ -439,18 +476,46 @@ function setStatus(c, st, sysText){ c.status = st; c.updated = now(); if (sysTex
 
 /* ====== 描画 ====== */
 function render(){ renderRole(); renderList(); renderMain(); renderChat(); renderMnav(); renderBell(); }
-function remoteRender(){ renderChat(); renderList(); renderBell(); notifyNew(); if (window.innerWidth <= 900) renderMnav(); const a = document.activeElement; const busy = a && $('#mainPane').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && (a.tagName === 'SELECT' || String(a.value || '').trim());
+function remoteRender(){ renderChat(); renderList(); renderBell(); notifyNew(); if (isM()){ renderMHead(); renderMAct(); } const a = document.activeElement; const busy = a && $('#mainPane').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && (a.tagName === 'SELECT' || String(a.value || '').trim());
   if (!busy){ const fsel = a && a.closest && a.closest('.rep') ? '#' + a.closest('.rep').id + ' .cmtIn input' : null; const y = $('#mainPane').scrollTop; renderMain(); $('#mainPane').scrollTop = y; if (fsel && $(fsel)) $(fsel).focus(); } }
 function renderRole(){
   $('#roleSw').innerHTML = DENTISTS.map(d => `<button class="${ROLE === 'den:' + d.id ? 'on' : ''}" onclick="setRole('den:${d.id}')">${esc(d.name)}役</button>`).join('') + `<button class="${isSup() ? 'on' : ''}" onclick="setRole('sup')">監修医役</button><button class="${isDir() ? 'on' : ''}" onclick="setRole('dir')">院長役</button>`;
   $('#roleSel').innerHTML = DENTISTS.map(d => `<option value="den:${d.id}" ${ROLE === 'den:' + d.id ? 'selected' : ''}>${esc(d.name)}役</option>`).join('') + `<option value="sup" ${isSup() ? 'selected' : ''}>監修医役</option><option value="dir" ${isDir() ? 'selected' : ''}>院長役</option>`;
   document.title = `${myName()}｜Ortho Notes Link（デモ）`;
 }
-function renderMnav(){
-  $('#mnav').innerHTML = [['list', '症例一覧'], ['main', '症例'], ['chat', 'チャット']].map(([k, t]) => `<button class="${UI.mpane === k ? 'on' : ''}" onclick="UI.mpane='${k}';renderPanes()">${t}${k === 'chat' && curCase() && unread(curCase()) ? ` <span class="badge">${unread(curCase())}</span>` : ''}</button>`).join('');
-  renderPanes();
+const isM = () => matchMedia('(max-width:900px)').matches;
+matchMedia('(max-width:900px)').addEventListener('change', () => render());
+function renderMnav(){ renderMHead(); renderPanes(); renderMAct(); }
+function renderMHead(){
+  const h = $('#mhead'); if (!h) return; const c = curCase(), n = myEvents().filter(e => e.unread).length;
+  h.innerHTML = `${c ? `<button onclick="mBack()" title="戻る">‹</button>` : `<button onclick="mMenu()" title="メニュー">☰</button>`}
+    <div class="mt">${c ? esc(pname(c)) + `<small>${esc(seeAll() ? denName(c.dentist) : SUP_NAME + 'に相談中')}</small>` : (UI.showArc ? 'アーカイブ済み' : seeAll() ? 'すべての症例' : 'わたしの症例') + `<small>${esc(myName())}（デモ）</small>`}</div>
+    ${isDir() ? '<span style="width:42px"></span>' : `<button onclick="openBell()" title="お知らせ">🔔${n ? `<span class="bn">${n}</span>` : ''}</button>`}${c ? `<button onclick="moreMenu('${c.id}', event)" title="その他">⋯</button>` : `<button onclick="mMenu()" title="役を切り替える">👤</button>`}`;
 }
-function renderPanes(){ ['list', 'main', 'chat'].forEach(k => $('#' + k + 'Pane').classList.toggle('mon', UI.mpane === k)); document.querySelectorAll('#mnav button').forEach((b, i) => b.classList.toggle('on', ['list', 'main', 'chat'][i] === UI.mpane)); if (UI.mpane === 'chat') { markRead(curCase()); scrollChat(); } }
+function mBack(){ if (UI.tab === 'chat'){ UI.tab = UI.prevTab || 'data'; } else { UI.caseId = null; } render(); }
+function mMenu(){
+  $('#modalIn').innerHTML = `<div class="mSheet"><h3 style="margin-top:0">役を切り替える（デモ）</h3>
+    ${[...DENTISTS.map(d => ['den:' + d.id, d.name + '役']), ['sup', '監修医役'], ['dir', '院長役']].map(([r, t]) => `<button class="rl ${ROLE === r ? 'on' : ''}" onclick="closeModal();setRole('${r}')">${esc(t)}</button>`).join('')}
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">${isDir() ? '' : `<button onclick="closeModal();openNotifSettings()">⚙ 通知の設定</button>`}<button onclick="closeModal();resetDemo()">初期状態に戻す</button><button onclick="closeModal()">閉じる</button></div></div>`;
+  openModal();
+}
+function renderPanes(){
+  if (!isM()){ ['list', 'main', 'chat'].forEach(k => $('#' + k + 'Pane').classList.remove('mon')); return; }
+  const k = !UI.caseId ? 'list' : UI.tab === 'chat' ? 'chat' : 'main';
+  ['list', 'main', 'chat'].forEach(x => $('#' + x + 'Pane').classList.toggle('mon', x === k));
+  if (k === 'chat'){ markRead(curCase()); scrollChat(); }
+}
+function renderMAct(){
+  const el = $('#mAct'), c = curCase(); if (!el) return;
+  let b = '';
+  if (isM() && c && UI.tab !== 'chat'){
+    if (isDen() && ['shared', 'treating'].includes(c.status) && !c.treatStartDate) b = `<button class="primary" onclick="startTreat()">▶ 治療開始</button>`;
+    else if (isDen() && c.status === 'treating' && UI.tab !== 'progress') b = `<button class="primary" onclick="goReport()">📷 経過を送る</button>`;
+    else if (isSup() && ['submitted', 'reviewing'].includes(c.status) && UI.tab !== 'dx') b = `<button class="primary" onclick="UI.tab='dx';render()">診断・治療方針を書く</button>`;
+    if (b || unread(c)) b += `<button onclick="UI.prevTab=UI.tab;UI.tab='chat';render()">💬 チャット${unread(c) ? ` <span class="badge">${unread(c)}</span>` : ''}</button>`;
+  }
+  el.innerHTML = b; el.classList.toggle('on', !!b);
+}
 
 /* 要対応：その症例で「次に何をすればよいか」 */
 function todos(c){
@@ -503,19 +568,20 @@ function renderList(){
   renderListItems();
   if (keepFocus){ const i = $('#listQ'); i.focus(); i.setSelectionRange(pos, pos); }
 }
-function openCase(id){ if (UI.editBase && UI.editBase !== id) cancelEditBase(); UI.caseId = id; UI.setId = 'base'; const c = curCase(); UI.tab = (isDen() && ['draft', 'needmore'].includes(c.status)) ? 'data' : (isSup() && ['submitted', 'reviewing'].includes(c.status) ? 'data' : UI.tab || 'data'); UI.pend = []; UI.mpane = 'main'; render(); }
+function openCase(id){ if (UI.editBase && UI.editBase !== id) cancelEditBase(); UI.caseId = id; UI.setId = 'base'; const c = curCase(); UI.tab = (isDen() && ['draft', 'needmore'].includes(c.status)) ? 'data' : (isSup() && ['submitted', 'reviewing'].includes(c.status) ? 'data' : UI.tab || 'data'); UI.pend = []; render(); }
 
 function renderMain(){
+  if (!isM() && UI.tab === 'chat') UI.tab = 'data';
   const c = curCase(), el = $('#mainPane');
   if (!c && seeAll()){ el.innerHTML = dashboard(); return; }
   if (!c){ el.innerHTML = `<div class="empty"><h3 style="color:var(--navy)">${esc(myName())}としてログイン中（デモ）</h3><p>左の一覧から症例を選んでください。</p>
       <p class="muted" style="max-width:520px;margin:12px auto;line-height:1.8">試し方：右上の「もう一方の役を別タブで開く」で、先生役と監修医役の画面を2つ並べてください。片方でチャットを送ったり提出したりすると、もう片方にすぐ反映されます。</p></div>`; return; }
-  const tabs = [['data', '提出データ'], ['dx', '診断・治療方針'], ['progress', `経過${c.reports.length ? `（${c.reports.length}）` : ''}`]];
+  const tabs = [['data', '提出データ'], ['dx', isM() ? '方針' : '診断・治療方針'], ['progress', `経過${c.reports.length ? `（${c.reports.length}）` : ''}`]].concat(isM() ? [['chat', `チャット${unread(c) ? ` 🔴${unread(c)}` : ''}`]] : []);
   el.innerHTML = `<div class="chead"><h2>${esc(pname(c))}${c.info.name && c.info.pid ? `<small class="pidS">${esc(c.info.pid)}</small>` : ''}</h2>${phaseSel(c)}
       <span class="muted">${esc(denName(c.dentist))}${c.submittedAt ? '・提出 ' + fmtD(c.submittedAt) : ''}</span>${treatChip(c)}<span style="flex:1"></span>${caseActions(c)}</div>
     ${todos(c).length ? `<div class="todoBox"><b>あなたの対応待ち</b>${todos(c).map(t => `<div class="todoI" onclick="UI.tab='${t.k}';renderMain();${t.rid ? `setTimeout(()=>{const e=document.getElementById('rep_${t.rid}');if(e){e.scrollIntoView({block:'center'});const i=e.querySelector('.cmtIn input');if(i)i.focus();}},50)` : ''}"><span>${esc(t.s)}</span><span class="todoA">→ ${esc(t.a)}</span></div>`).join('')}</div>` : ''}
-    <div class="tabs">${tabs.map(([k, t]) => `<button class="${UI.tab === k ? 'on' : ''}" onclick="UI.tab='${k}';renderMain()">${t}</button>`).join('')}</div>
-    <div id="tabBody">${UI.tab === 'data' ? tabData(c) : UI.tab === 'dx' ? tabDx(c) : tabProgress(c)}</div>`;
+    <div class="tabs">${tabs.map(([k, t]) => `<button class="${UI.tab === k ? 'on' : ''}" onclick="${k === 'chat' ? `UI.prevTab=UI.tab;UI.tab='chat';render()` : `UI.tab='${k}';renderMain();renderMAct()`}">${t}</button>`).join('')}</div>
+    <div id="tabBody">${UI.tab === 'dx' ? tabDx(c) : UI.tab === 'progress' ? tabProgress(c) : tabData(c)}</div>`;
 }
 function caseActions(c){
   if (c.status === 'draft') return isDen() ? `<button class="mini" onclick="moreMenu('${c.id}', event)">…その他</button>` : '';
@@ -535,10 +601,12 @@ function moreMenu(id, ev){
   if (isDen() && c.status === 'draft') it.push(['🗑 この下書きを削除', 'delCase()']);
   let m = $('#moreMenu'); if (!m){ m = document.createElement('div'); m.id = 'moreMenu'; document.body.appendChild(m); }
   m.innerHTML = it.map(([t, f]) => `<button onclick="$('#moreMenu').style.display='none';${f}">${t}</button>`).join('');
+  if (isM()){ m.style.display = 'block'; m.style.left = '8px'; m.style.right = '8px'; m.style.top = 'auto'; m.style.bottom = 'calc(8px + env(safe-area-inset-bottom))'; return; }
+  m.style.right = 'auto'; m.style.bottom = 'auto';
   const r = ev.currentTarget.getBoundingClientRect(); m.style.display = 'block'; m.style.top = (r.bottom + 4) + 'px'; m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px';
 }
 document.addEventListener('click', () => { const m = $('#moreMenu'); if (m) m.style.display = 'none'; });
-function goReport(){ UI.tab = 'progress'; renderMain(); setTimeout(() => { const t = $('#rpText'); if (t){ t.scrollIntoView({block:'center'}); t.focus(); } }, 50); }
+function goReport(){ UI.tab = 'progress'; renderMain(); renderMAct(); setTimeout(() => { const t = $('#rpText'); if (t){ t.scrollIntoView({block:'center'}); t.focus(); } }, 50); }
 function toggleArchive(id){
   const c = S.cases.find(x => x.id === id); c.archived = !c.archived; c.updated = now();
   addSys(c, `${myName()}が${c.archived ? 'アーカイブしました' : 'アーカイブから戻しました'}`); if (c.archived) UI.caseId = null; save(true); render();
@@ -944,7 +1012,7 @@ function tabProgress(c){
       <datalist id="wl">${['.012 NiTi', '.014 NiTi', '.016 NiTi', '.016×.022 NiTi', '.017×.025 NiTi', '.016×.022 SS', '.017×.025 SS', '.019×.025 SS', '.017×.025 TMA'].map(w => `<option value="${w}">`).join('')}</datalist>
       <div class="roleNote">来院ごとの短い報告です（写真は1〜3枚で十分）。半年ごとなどの規格写真一式は「提出データ」の「＋ 資料を追加」へ。</div>
       <label>処置・経過・相談したいこと <button class="mini palB" title="歯式を入れる" onclick="openPal($('#rpText'))"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button></label><textarea id="rpText" placeholder="例：.016 NiTi に交換。上顎前歯のレベリングが進んできました。"></textarea>
-      <label>写真</label><div class="thumbs" id="rpThumbs"></div><div class="row" style="margin-top:8px"><button onclick="rpPick()">写真を追加…</button><span class="muted" style="font-size:12px">口腔内の正面・左右があると比べやすいです</span><span style="flex:1"></span><button class="primary" onclick="rpSend()">送る</button></div></div>` : '';
+      <label>写真</label><div class="thumbs" id="rpThumbs"></div><div class="row rpBtns" style="margin-top:8px"><button onclick="rpPick()">写真を追加…</button><span class="muted" style="font-size:12px">口腔内の正面・左右があると比べやすいです</span><span style="flex:1"></span><button class="primary" onclick="rpSend()">送る</button></div></div>` : '';
   // 正面の写真を並べて比較
   const firsts = c.reports.slice().sort((a, b) => a.date.localeCompare(b.date)).filter(r => r.photos.length);
   const strip = firsts.length > 1 ? `<div class="card"><h3>経過写真を並べて見る</h3><div class="pStrip">${(c.photos.iF ? [{date:c.submittedAt ? new Date(c.submittedAt).toISOString().slice(0, 10) : '', lab:'初診', src:c.photos.iF}] : []).concat(firsts.map(r => ({date:r.date, lab:st ? (monthsFrom(st, r.date) < 0.3 ? '装置装着' : monthsFrom(st, r.date).toFixed(1) + 'か月') : '', src:r.photos[0]}))).map(x => `<div><img src="${x.src}" onclick="lightbox(this.src)"><b>${esc(x.lab)}</b><span>${esc((x.date || '').replace(/-/g, '/'))}</span></div>`).join('')}</div></div>` : '';
@@ -995,7 +1063,7 @@ function renderChat(){
       <textarea id="chatIn" rows="1" placeholder="予約・連絡など（治療の指導・相談は経過へのコメントへ）" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendMsg()}"></textarea><button class="primary" onclick="sendMsg()">送信</button></div>`}`;
   const t = $('#chatIn'); if (t){ t.value = keep; if (hadFocus){ t.focus(); t.setSelectionRange(selS, selS); } }
   if (atBottom || mscroll == null) scrollChat(); else $('#msgs').scrollTop = mscroll;
-  if (window.innerWidth > 900 || UI.mpane === 'chat') markRead(c);
+  if (!isM() || UI.tab === 'chat') markRead(c);
 }
 function scrollChat(){ const m = $('#msgs'); if (m) m.scrollTop = m.scrollHeight; }
 async function chatAttach(){ const fs = await pickFiles(true); for (const f of fs){ try { UI.pend.push(await toJpeg(f, 1400)); } catch(e){} } renderChat(); }
