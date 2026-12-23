@@ -44,7 +44,9 @@ service cloud.firestore {
                            && exists(/databases/$(database)/documents/invites/$(myEmail()))
                            && invite().cid == cid && request.resource.data.role == invite().role)
                       || isSup(cid);
-        allow update: if isSup(cid);
+        allow update: if isSup(cid)
+                      || (isMember(cid) && uid == request.auth.uid
+                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));   // 自分の表示名だけは自分で変えられる
         allow delete: if isSup(cid) && uid != request.auth.uid;
       }
 

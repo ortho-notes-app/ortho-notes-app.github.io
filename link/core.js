@@ -360,6 +360,7 @@ function openAccount(){
   $('#modalIn').innerHTML = `<div class="mSheet"><h3 style="margin-top:0">${esc(LINK.me.name)}</h3>
     <div class="muted">${esc(LINK.user.email)}<br>${esc(LINK.clinic.name)}・${esc(ROLE_NAME[LINK.me.role])}</div>
     <div class="acList">
+      <button onclick="renameSelf()">✏ 自分の表示名を変える</button>
       ${isSup() ? `<button onclick="openMembers()">👥 メンバーと招待</button>` : ''}
       ${seeAll() ? `<button onclick="closeModal();openStats()">📊 新規相談の件数</button><button onclick="closeModal();openRecord(null)">📄 月次の指導記録</button>` : ''}
       ${isDir() ? '' : `<button onclick="closeModal();openNotifSettings()">⚙ 通知の設定</button>`}
@@ -400,9 +401,19 @@ async function cancelInvite(email){ await guard(async () => { await BE.del(`invi
 async function setMemberRole(id, role){ await guard(async () => { await BE.set(`${COL('members')}/${id}`, {role}, true); }); }
 async function renameMember(id){ const m = LINK.members[id]; openTextModal('表示名を変える', m.name, async v => { await BE.set(`${COL('members')}/${id}`, {name:v}, true); openMembers(); }); }
 async function removeMember(id){ const m = LINK.members[id]; if (!confirm(`${m.name} をメンバーから外しますか？\nすぐにこの医院のデータを開けなくなります。`)) return; await guard(async () => { await BE.del(`${COL('members')}/${id}`); openMembers(); }); }
-function openTextModal(title, val, cb){
-  $('#modalIn').innerHTML = `<h3 style="margin-top:0">${esc(title)}</h3><input id="tmIn" value="${esc(val || '')}" maxlength="30"><div class="row" style="justify-content:flex-end;margin-top:10px"><button onclick="openMembers()">やめる</button><button class="primary" id="tmOk">決定</button></div>`;
-  openModal(); $('#tmOk').onclick = () => { const v = $('#tmIn').value.trim(); if (v) cb(v); }; setTimeout(() => $('#tmIn').focus(), 30);
+function openTextModal(title, val, cb, back, note){
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">${esc(title)}</h3><input id="tmIn" value="${esc(val || '')}" maxlength="30">${note ? `<p class="muted small">${esc(note)}</p>` : ''}<div class="gmsg" id="gmsg"></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button id="tmNo">やめる</button><button class="primary" id="tmOk">決定</button></div>`;
+  openModal(); $('#tmNo').onclick = back || openMembers;
+  const ok = () => { const v = $('#tmIn').value.trim(); if (v) cb(v); };
+  $('#tmOk').onclick = ok; $('#tmIn').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) ok(); };
+  setTimeout(() => $('#tmIn').focus(), 30);
+}
+function renameSelf(){
+  openTextModal('自分の表示名を変える', LINK.me.name, v => guard(async () => {
+    await BE.set(`${COL('members')}/${LINK.user.uid}`, {name:v}, true);
+    LINK.me.name = v; LINK.members[LINK.user.uid] = Object.assign({}, LINK.members[LINK.user.uid], {name:v});
+    onMembers(); closeModal();
+  }), openAccount, '医院のメンバー全員の画面で、この名前で表示されます（例：山田先生）。これまでに送ったメッセージの名前はそのままです。');
 }
 function openChangePass(){
   $('#modalIn').innerHTML = `<h3 style="margin-top:0">合言葉を変える</h3>
