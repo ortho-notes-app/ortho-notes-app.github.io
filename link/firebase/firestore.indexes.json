@@ -1,0 +1,8 @@
+{
+  "indexes": [
+    {"collectionGroup": "cases", "queryScope": "COLLECTION", "fields": [{"fieldPath": "den", "order": "ASCENDING"}, {"fieldPath": "u", "order": "ASCENDING"}]},
+    {"collectionGroup": "msgs", "queryScope": "COLLECTION", "fields": [{"fieldPath": "den", "order": "ASCENDING"}, {"fieldPath": "u", "order": "ASCENDING"}]},
+    {"collectionGroup": "reads", "queryScope": "COLLECTION", "fields": [{"fieldPath": "den", "order": "ASCENDING"}, {"fieldPath": "u", "order": "ASCENDING"}]}
+  ],
+  "fieldOverrides": []
+}

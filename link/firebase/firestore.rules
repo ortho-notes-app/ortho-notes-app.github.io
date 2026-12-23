@@ -1,0 +1,83 @@
+rules_version = '2';
+// Ortho Notes Link：Firestore のセキュリティルール
+// ・医院のメンバーだけが、その医院のデータを読める（担当医は自分の症例だけ、監修医・院長は全症例）
+// ・院長は閲覧のみ。中身はすべて端末で暗号化された文字列（enc）なので、ここでは「誰が読めるか」だけを決める
+// ・新しい医院を作れるのは、下の OWNER_EMAILS に書いたアカウントだけ
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function isCreator() { return verified() && myEmail() in ['__OWNER_EMAIL__']; }
+    function memberPath(cid) { return /databases/$(database)/documents/clinics/$(cid)/members/$(request.auth.uid); }
+    function isMember(cid) { return signedIn() && exists(memberPath(cid)); }
+    function role(cid) { return get(memberPath(cid)).data.role; }
+    function isSup(cid) { return isMember(cid) && role(cid) == 'sup'; }
+    function canWrite(cid) { return isMember(cid) && role(cid) in ['sup', 'den']; }
+    function seesAll(cid) { return role(cid) in ['sup', 'dir']; }
+    function invite() { return get(/databases/$(database)/documents/invites/$(myEmail())).data; }
+
+    // 自分が所属する医院の一覧
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // 招待（メールアドレスごと）
+    match /invites/{email} {
+      allow get: if verified() && myEmail() == email;
+      allow create, update: if isSup(request.resource.data.cid);
+      allow delete: if signedIn() && (myEmail() == email || isSup(resource.data.cid));
+    }
+
+    match /clinics/{cid} {
+      allow get: if isMember(cid);
+      allow create: if isCreator() && request.resource.data.owner == request.auth.uid;
+      allow update: if isSup(cid) && request.resource.data.owner == resource.data.owner;
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if isMember(cid);
+        // 医院を作った人が自分を監修医として登録する／招待された人が自分で参加する／監修医が追加する
+        allow create: if (signedIn() && uid == request.auth.uid && request.resource.data.role == 'sup'
+                           && get(/databases/$(database)/documents/clinics/$(cid)).data.owner == request.auth.uid)
+                      || (verified() && uid == request.auth.uid
+                           && exists(/databases/$(database)/documents/invites/$(myEmail()))
+                           && invite().cid == cid && request.resource.data.role == invite().role)
+                      || isSup(cid);
+        allow update: if isSup(cid);
+        allow delete: if isSup(cid) && uid != request.auth.uid;
+      }
+
+      match /invites/{email} {
+        allow read, write: if isSup(cid);
+        allow delete: if signedIn() && myEmail() == email;
+      }
+
+      match /cases/{caseId} {
+        allow read: if isMember(cid) && (seesAll(cid) || resource.data.den == request.auth.uid);
+        allow create: if canWrite(cid) && (role(cid) == 'sup' || request.resource.data.den == request.auth.uid);
+        allow update: if canWrite(cid) && (role(cid) == 'sup' || resource.data.den == request.auth.uid)
+                      && request.resource.data.den == resource.data.den;
+        allow delete: if false;   // 削除は del:true の印をつけて中身を空にする
+      }
+
+      match /msgs/{mid} {
+        allow read: if isMember(cid) && (seesAll(cid) || resource.data.den == request.auth.uid);
+        allow create: if canWrite(cid) && request.resource.data.by == request.auth.uid
+                      && (role(cid) == 'sup' || request.resource.data.den == request.auth.uid);
+        allow update: if canWrite(cid) && (role(cid) == 'sup' || resource.data.den == request.auth.uid)
+                      && request.resource.data.by == resource.data.by
+                      && request.resource.data.den == resource.data.den
+                      && request.resource.data.case == resource.data.case;
+        allow delete: if false;
+      }
+
+      match /reads/{rid} {
+        allow read: if isMember(cid) && (seesAll(cid) || resource.data.den == request.auth.uid);
+        allow write: if canWrite(cid)
+                     && (request.resource.data.key == 'den:' + request.auth.uid
+                         || (request.resource.data.key == 'sup' && role(cid) == 'sup'));
+      }
+    }
+  }
+}

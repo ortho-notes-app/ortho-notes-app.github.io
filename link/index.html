@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://apis.google.com; connect-src 'self' blob: https://firestore.googleapis.com https://firebasestorage.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com; frame-src https://*.firebaseapp.com https://apis.google.com https://accounts.google.com; worker-src 'self'; object-src 'none'; base-uri 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>Ortho Notes Link</title>
+<link rel="icon" href="../icon-192.png">
+<meta name="robots" content="noindex">
+<style>
+:root{--navy:#1e2a78;--accent:#3b5bdb;--line:#e3e7f0;--bg:#f4f6fb;--muted:#6b7280;--bad:#dc2626;--ok:#059669;--hov:#7cc8f2}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;background:var(--bg);color:#1f2937;font-size:14px}
+button{font:inherit;cursor:pointer;border:1px solid #d4d9e6;background:#fff;border-radius:8px;padding:6px 12px;color:#1f2937}
+button:hover{border-color:var(--hov)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:disabled{background:#a5b4e8;border-color:#a5b4e8;cursor:not-allowed}
+button.danger{color:var(--bad)}
+button.mini{padding:2px 8px;font-size:12px}
+input,textarea,select{font:inherit;width:100%;border:1px solid #d4d9e6;border-radius:8px;padding:7px 9px;background:#fff}
+input:hover,textarea:hover,select:hover{border-color:var(--hov)}
+input:focus,textarea:focus,select:focus{outline:2px solid #bfdbfe;border-color:var(--accent)}
+textarea{resize:vertical;min-height:60px}
+label{display:block;font-size:12.5px;color:#475569;margin:8px 0 3px}
+.muted{color:var(--muted)}
+.row{display:flex;align-items:center;gap:8px}
+/* header */
+header{height:52px;background:var(--navy);color:#fff;display:flex;align-items:center;gap:12px;padding:0 14px}
+header .logo{font-weight:800;font-size:16px;letter-spacing:.3px}
+header .demo{background:#fbbf24;color:#422006;font-size:11px;font-weight:700;border-radius:10px;padding:2px 8px}
+header .sp{flex:1}
+.roleSw{display:flex;background:rgba(255,255,255,.12);border-radius:10px;padding:3px;gap:3px}
+.roleSw button{background:transparent;border:none;color:#dbe3ff;padding:5px 12px;border-radius:7px;font-size:13px}
+.roleSw button.on{background:#fff;color:var(--navy);font-weight:700}
+header .hbtn{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;font-size:12.5px;padding:5px 10px}
+.banner{background:#fff7e6;border-bottom:1px solid #fde3a7;font-size:12px;color:#7c4a03;padding:5px 14px}
+/* layout */
+.app{display:grid;grid-template-columns:260px minmax(0,2fr) minmax(300px,1fr);height:calc(100vh - 52px)}
+.pane{overflow:auto;min-width:0}
+.list{background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column}
+.list .lhead{padding:12px;border-bottom:1px solid var(--line)}
+.list .items{flex:1;overflow:auto}
+.ci{padding:10px 12px;border-bottom:1px solid #f0f2f7;cursor:pointer;position:relative}
+.ci:hover{background:#f5f9ff}
+.ci.on{background:#e8efff;border-left:3px solid var(--accent);padding-left:9px}
+.ci .t{font-weight:700;display:flex;align-items:center;gap:6px}
+.ci .s{font-size:12px;color:var(--muted);margin-top:2px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.badge{background:var(--bad);color:#fff;border-radius:10px;font-size:11px;font-weight:700;padding:0 7px;min-width:20px;text-align:center}
+.st{font-size:11px;border-radius:10px;padding:1px 8px;font-weight:700;white-space:nowrap}
+.st.draft{background:#f1f5f9;color:#475569}.st.submitted{background:#fee2e2;color:#b91c1c}.st.needmore{background:#fef3c7;color:#92400e}
+.st.reviewing{background:#e0e7ff;color:#3730a3}.st.shared{background:#d1fae5;color:#065f46}.st.treating{background:#dbeafe;color:#1e40af}
+.main{padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:15px;color:var(--navy);border-left:4px solid var(--accent);padding-left:8px}
+.chead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.chead h2{margin:0;font-size:19px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tabs button{border:none;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 14px;color:#475569}
+.tabs button.on{border-bottom-color:var(--accent);color:var(--navy);font-weight:700}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 14px}
+/* slots */
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.slot{border:2px dashed #cbd5e1;border-radius:10px;background:#f8fafc;aspect-ratio:4/3;position:relative;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;overflow:hidden;font-size:12px;color:#64748b}
+.slot:hover{border-color:var(--hov)}
+.slot.has{border-style:solid;border-color:#e2e8f0;background:#111}
+.slot.miss{border-color:#fca5a5;background:#fff5f5;color:#b91c1c}
+.slot.req::after{content:"必須";position:absolute;top:4px;left:4px;font-size:10px;background:#fee2e2;color:#b91c1c;border-radius:6px;padding:0 5px}
+.slot.has.req::after{display:none}
+.slot.drag{border-color:var(--accent);background:#eff6ff}
+.slot img{width:100%;height:100%;object-fit:contain}
+.slot .cap{position:absolute;left:0;right:0;bottom:0;background:rgba(15,23,42,.72);color:#fff;font-size:11.5px;padding:3px}
+.slot .x{position:absolute;top:4px;right:4px;background:rgba(255,255,255,.9);border:none;border-radius:50%;width:22px;height:22px;padding:0;font-size:13px;line-height:22px}
+.slot.reqd{box-shadow:0 0 0 3px #fbbf24}
+.grpT{font-weight:700;font-size:13px;color:#334155;margin:12px 0 6px}
+.prog{height:8px;background:#eef2f7;border-radius:6px;overflow:hidden;margin:6px 0}
+.prog div{height:100%;background:var(--ok)}
+.missList{color:var(--bad);font-size:12.5px;margin-top:4px}
+.alert{border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+.alert.warn{background:#fffbeb;border:1px solid #fcd34d;color:#78350f}
+.alert.info{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a}
+.alert.ok{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:13.5px}
+.kv div:nth-child(odd){color:var(--muted)}
+.dxv h4{margin:12px 0 4px;font-size:13px;color:var(--navy)}
+.dxv p{margin:0;white-space:pre-wrap;line-height:1.7}
+.rep{border-left:3px solid #cbd5e1;padding:4px 0 4px 12px;margin-bottom:14px}
+.rep .rt{font-weight:700;font-size:13px}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.thumbs img{width:110px;height:82px;object-fit:cover;border-radius:6px;cursor:zoom-in;background:#111}
+/* phase select */
+.phSel{width:max-content;max-width:100%;font-size:11.5px;font-weight:700;border-radius:10px;padding:1px 6px;border:1px solid transparent;cursor:pointer}
+.phSel.p0{background:#fee2e2;color:#b91c1c}.phSel.p1{background:#ede9fe;color:#5b21b6}.phSel.p2{background:#d1fae5;color:#065f46}
+.phSel.p3{background:#dbeafe;color:#1e40af}.phSel.p4{background:#ffedd5;color:#9a3412}.phSel.p5{background:#fce7f3;color:#9d174d}
+.phSel.p6{background:#cffafe;color:#155e75}.phSel.p7{background:#ecfccb;color:#3f6212}.phSel.p8{background:#f1f5f9;color:#334155}
+.phSel option{background:#fff;color:#1f2937;font-weight:400}
+.chead .phSel{font-size:13px;padding:3px 8px}
+/* progress */
+.repH{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rep .mo{font-size:11.5px;background:#eef2ff;color:#3730a3;border-radius:8px;padding:0 7px;font-weight:700}
+.wchip{font-size:11.5px;background:#f1f5f9;border-radius:8px;padding:0 7px;color:#334155}
+.cmts{margin-top:8px;background:#f8fafc;border-radius:10px;padding:8px 10px}
+.cmt{margin-bottom:6px;font-size:13px}.cmt b{font-size:12px;margin-right:6px}.cmt span{font-size:11px}.cmt div{white-space:pre-wrap;margin-top:1px}
+.cmt.sup b{color:var(--accent)}
+.cmtIn{display:flex;gap:6px}.cmtIn button,button.mini{white-space:nowrap}.cmtIn input{padding:5px 8px;font-size:13px}
+.pStrip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.pStrip div{flex:none;width:170px;text-align:center;font-size:12px}
+.pStrip img{width:170px;height:128px;object-fit:cover;border-radius:8px;cursor:zoom-in;display:block;background:#111}
+.pStrip b{display:block;margin-top:3px;color:var(--navy)}.pStrip span{color:var(--muted);font-size:11px}
+button.warnBtn{background:#d97706;border-color:#d97706}
+.missUl{margin:8px 0;padding-left:20px;color:#b91c1c;line-height:1.7}
+.tchip{display:inline-flex;align-items:center;gap:6px;background:#eef2ff;color:#3730a3;border-radius:10px;padding:3px 6px 3px 10px;font-size:13px}
+.tchip small{color:#6366f1;font-size:11px}
+.rep .mo.pre{background:#f1f5f9;color:#64748b}
+.lm{color:#3730a3;font-weight:700}
+/* 歯式 */
+.pal{display:inline-grid;grid-template-columns:auto auto;vertical-align:middle;margin:0 3px;font-size:12px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums}
+.pal .q{padding:1px 3px;min-width:8px;min-height:14px;letter-spacing:.5px}
+.pal .ur,.pal .lr{text-align:right;border-right:1.5px solid currentColor}
+.pal .ur,.pal .ul{border-bottom:1.5px solid currentColor}
+.palPick{display:flex;flex-direction:column;align-items:center;overflow-x:auto}
+.palPick .pr{display:flex;align-items:center;gap:3px;padding:4px 0}
+.palPick .pr:first-child{border-bottom:2px solid #334155}
+.palPick .mid{width:2px;align-self:stretch;background:#334155;margin:0 4px}
+.palPick .lab{font-size:11px;color:var(--muted);width:30px;text-align:center}
+.pt{width:32px;height:34px;padding:0;font-weight:700}
+.pt.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.palPrev{margin-top:10px;padding:10px;background:#f8fafc;border-radius:8px;min-height:46px;display:flex;align-items:center;font-size:16px}
+.palPrev .pal{font-size:16px}
+.palB{font-size:12px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;color:#334155}
+@media (max-width:600px){.pt{width:26px;height:30px;font-size:12px}.palPick .lab{display:none}}
+.slot .x.dl{font-weight:700;color:var(--accent)}
+.exCap{margin-top:4px;padding:4px 6px;font-size:12px}.exCapV{font-size:12px;color:#475569;margin-top:3px;text-align:center}
+.scTab{width:100%;border-collapse:collapse;font-size:13px}.scTab td{padding:6px;border-bottom:1px solid #f1f3f8;vertical-align:middle}.scTab select{width:auto;padding:3px 6px}
+#scCard.drag{outline:3px dashed var(--accent)}
+.attList{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.att1{display:flex;gap:10px;align-items:flex-start}
+.att1 img{width:160px;height:120px;object-fit:contain;background:#f8fafc;border:1px solid var(--line);border-radius:8px;cursor:zoom-in}
+.pdfIco{width:90px;height:110px;border-radius:8px;background:#fee2e2;color:#b91c1c;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid #fecaca}
+.attMeta{flex:1;min-width:0}.attMeta input{padding:4px 8px}
+.setBar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.setBar button{border-radius:10px;padding:5px 12px;background:#fff;text-align:left;line-height:1.3}
+.setBar button small{display:block;font-size:10.5px;color:var(--muted)}
+.setBar button.on{background:var(--navy);border-color:var(--navy);color:#fff}.setBar button.on small{color:#c7d2fe}
+.setBar button.add{border-style:dashed;color:var(--accent)}
+.rd{font-size:10.5px;color:#059669;font-weight:700;margin-left:4px}
+.msg.me .who .rd{color:#059669}
+.attImg{display:flex;align-items:center;justify-content:center;color:#334155;padding:6px 8px}
+#chatPane.drag{outline:3px dashed var(--accent);outline-offset:-6px;background:#eff6ff}
+header .bell{position:relative;padding:4px 9px;font-size:15px}
+header .bell .bn{position:absolute;top:-5px;right:-6px;background:#ef4444;color:#fff;border-radius:9px;font-size:10.5px;font-weight:700;padding:0 5px;min-width:16px}
+.bellList{margin-top:10px;max-height:62vh;overflow:auto}
+.bi{padding:8px 10px;border-radius:8px;cursor:pointer;border-bottom:1px solid #f1f3f8}.bi:hover{background:#f5f9ff}
+.bi.un{background:#eff6ff}.bi.un b::before{content:"● ";color:#ef4444}.bi.sys{opacity:.75}
+.bi .bt{font-size:12.5px;color:#475569;margin-top:2px}
+#toasts{position:fixed;right:16px;bottom:16px;z-index:60;display:flex;flex-direction:column;gap:8px}
+.toast{background:#1e293b;color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;max-width:320px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;transition:opacity .5s}
+.toast.out{opacity:0}
+.dashChips{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:10px}
+.dashChips div{background:#f8fafc;border-radius:10px;padding:8px;text-align:center}.dashChips b{display:block;font-size:20px;color:var(--navy)}.dashChips span{font-size:11.5px;color:#475569}
+.dashTab{width:100%;border-collapse:collapse;font-size:13px}.dashTab th{text-align:left;color:var(--muted);font-weight:400;padding:6px;border-bottom:1px solid var(--line)}.dashTab td{padding:8px 6px;border-bottom:1px solid #f1f3f8}.dashTab tr:not(:first-child){cursor:pointer}.dashTab tr:not(:first-child):hover{background:#f5f9ff}
+/* 指導記録 */
+#printView{position:fixed;inset:0;z-index:70;background:#e5e7eb;overflow:auto}
+.pvBar{position:sticky;top:0;display:flex;gap:8px;align-items:center;padding:10px 16px;background:#fff;border-bottom:1px solid var(--line);z-index:1}.pvBar select{width:auto}
+.pvPage{background:#fff;width:210mm;max-width:100%;margin:16px auto;padding:14mm 14mm;box-sizing:border-box;font-size:12.5px;color:#111}
+.rh{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--navy);padding-bottom:6px;margin-bottom:10px}.rt1{font-size:18px;font-weight:800;color:var(--navy)}.rlogo{font-weight:800;color:var(--navy);font-size:12px}
+.rsum,.rkv,.rlog{width:100%;border-collapse:collapse;margin:6px 0 10px}
+.rsum th,.rsum td,.rkv th,.rkv td{border:1px solid #cbd5e1;padding:4px 6px;text-align:left;vertical-align:top}.rsum th,.rkv th{background:#f1f5f9;font-weight:600;white-space:nowrap;width:1%}
+.rc{break-inside:auto;margin-top:14px}.rc h2{font-size:15px;margin:0 0 4px;border-left:5px solid var(--accent);padding-left:8px}.rc h2 span{font-size:11.5px;font-weight:400;color:#475569;margin-left:8px}
+.rc h3{font-size:13px;margin:10px 0 2px;color:var(--navy)}
+.rlog td{border-bottom:1px solid #e5e7eb;padding:4px 6px;vertical-align:top}.rlog td.t{white-space:nowrap;color:#475569;width:1%;font-size:11.5px}.rlog td.w{white-space:nowrap;width:1%;font-weight:600}
+.rlog tr.guide td,.rlog tr.msg td.w{}.rlog tr.guide td.w{color:var(--accent)}.rlog tr.sys td{color:#6b7280;font-size:11.5px}.ri{color:#6b7280;margin-left:6px;font-size:11px}
+@media print{html,body{background:#fff!important;height:auto!important}body>*:not(#printView){display:none!important}#printView{position:static;background:#fff;overflow:visible}.noprint{display:none!important}.pvPage{margin:0;padding:0;width:auto}@page{size:A4;margin:12mm}}
+.warnIco{display:inline-flex;align-items:center;color:var(--muted);cursor:pointer;border-radius:4px}
+.ci .warnIco{position:absolute;right:10px;bottom:9px}.warnIco:hover,.warnIco:focus{outline:2px solid #fde68a}
+#tipBox{position:fixed;z-index:80;display:none;background:#1e293b;color:#fff;font-size:12.5px;line-height:1.6;border-radius:8px;padding:8px 11px;white-space:pre-wrap;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}
+.pidS{font-size:11px;font-weight:400;color:var(--muted);margin-left:6px}
+.qbox{display:flex;align-items:center;gap:6px;margin-top:8px;border:1px solid #d4d9e6;border-radius:8px;padding:0 8px;background:#fff;color:var(--muted)}
+.qbox:focus-within{outline:2px solid #bfdbfe;border-color:var(--accent)}.qbox input{border:none;outline:none;padding:6px 0;background:transparent}
+.qbox input:placeholder-shown+.qx{display:none}.qbox .qx{border:none;background:none;padding:0 2px;font-size:15px;color:var(--muted)}
+.denSel{width:auto;flex:1;padding:4px 6px;font-size:12.5px}
+.lgrp{position:sticky;top:0;z-index:1;background:#f1f5f9;font-size:12px;font-weight:700;color:var(--navy);padding:5px 12px;border-bottom:1px solid var(--line)}.lgrp span{font-weight:400;color:var(--muted);margin-left:6px}
+.docPg{min-height:297mm;padding:12mm 14mm;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;color:#1e293b}
+.dh{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.5px solid #1e2a78;padding-bottom:4px;font-size:11px;color:#475569}.dh .dcl{font-size:15px;font-weight:700;color:#1e2a78;letter-spacing:2px}
+.dt{font-size:21px;color:#1e2a78;margin:14px 0 10px;letter-spacing:1px}
+.dpat{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:4px;padding:8px 10px;margin-bottom:8px}.dpat small{display:block;font-size:9.5px;color:#64748b}.dpat b{font-size:13px}
+.dsec{font-size:14px;font-weight:700;color:#1e2a78;border-bottom:1px solid #cbd5e1;padding-bottom:2px;margin:12px 0 6px}
+.dp{margin:4px 0;font-size:12.5px;line-height:1.8}
+.dg1,.dg2,.dg3{display:grid;gap:5mm;margin-bottom:4mm}.dg2{grid-template-columns:1fr 1fr}.dg3{grid-template-columns:1fr 1fr 1fr}
+.docPg figure{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f8fafc;border-radius:3px;overflow:hidden}
+.docPg figure img{max-width:100%;max-height:calc(100% - 16px);object-fit:contain;flex:1;min-height:0}
+.docPg figcaption{font-size:10px;color:#475569;padding:2px 0}
+.docPg figure.none{border:1px dashed #cbd5e1;color:#94a3b8;font-size:10.5px}
+.dul{margin:4px 0 6px;padding-left:20px;line-height:1.9;font-size:12.5px}.dul.small{font-size:11px;line-height:1.75}
+.dbox{border:1px solid #cbd5e1;border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:12.5px;line-height:1.8}.dbox.rec{border:2px solid #1e2a78;background:#f8faff}.dbt{font-weight:700;color:#1e2a78;margin-bottom:2px}
+.dkv{width:100%;border-collapse:collapse;font-size:12.5px;margin:4px 0}.dkv th{width:28%;text-align:left;background:#f1f5f9;padding:5px 8px;border:1px solid #cbd5e1;font-weight:600}.dkv td{padding:5px 8px;border:1px solid #cbd5e1}
+.dsign{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px;margin-top:16px;font-size:11px}.dsign div{border-bottom:1px solid #475569;padding:16px 2px 3px}
+.docPg .pal{font-family:system-ui,sans-serif}
+@media print{.docPg{min-height:auto;padding:0;page-break-after:always;break-after:page}.docPg:last-child{page-break-after:auto}.pvPage.docPg{margin:0}}
+.edTag{font-size:11.5px;color:#92400e;background:#fef3c7;border-radius:10px;padding:2px 9px;margin-right:8px;cursor:help;white-space:nowrap}
+.edMini{font-size:10.5px;color:#92400e;background:#fef3c7;border-radius:8px;padding:0 6px;margin-left:6px}
+.editBar{border-color:#fcd34d;background:#fffbeb}
+.fixOps{margin-left:6px;display:inline-flex;gap:3px;align-items:center}.fixOps button{border:none;background:none;padding:0 3px;font-size:11px;color:var(--accent);text-decoration:underline}.fixLeft{font-size:10px;color:var(--muted)}
+.edM{font-size:10.5px;color:var(--muted)}
+.delB{font-style:italic;color:#94a3b8!important;background:#f8fafc!important;border:1px dashed #cbd5e1!important}
+.cmt .delB{background:none!important;border:none!important}
+.rnote{font-size:10.5px;font-weight:400;color:#6b7280;margin-left:8px}
+.bw{position:relative;display:flex;align-items:flex-end;gap:4px}
+.msg.me .bw{flex-direction:row-reverse}
+.rxBtn{opacity:0;border:1px solid var(--line);background:#fff;border-radius:12px;padding:1px 6px;font-size:12px;color:#64748b;flex:none;transition:opacity .15s}
+.msg:hover .rxBtn,.rxBtn:focus{opacity:1}
+@media (hover:none){.rxBtn{opacity:.7}}
+.rxBar{position:absolute;bottom:100%;margin-bottom:4px;z-index:5;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 18px rgba(15,23,42,.15);padding:4px;display:flex;flex-wrap:wrap;gap:2px;width:max-content;max-width:300px}
+.msg:not(.me) .rxBar{left:0}.msg.me .rxBar{right:0}
+.rxBar button{border:none;background:none;padding:3px 5px;font-size:18px;border-radius:8px}.rxBar button:hover{background:#f1f5f9}
+.rxBar button.kao{font-size:12px;color:#334155}
+.rxSep{flex-basis:100%;height:0}
+.rxChips{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.msg.me .rxChips{justify-content:flex-end}
+.rxChips button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:0 8px;font-size:13px;line-height:22px}
+.rxChips button.mine{background:#e8efff;border-color:var(--accent)}
+.rxChips button b{font-size:11px;color:#475569}
+.slots.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.thW{position:relative;display:inline-block}
+.annB{position:absolute;top:4px;right:4px;width:26px;height:26px;padding:0;border-radius:50%;background:rgba(255,255,255,.92);font-size:13px;color:var(--accent);opacity:0;transition:opacity .15s}
+.annB.x{right:34px;color:var(--bad)}
+.thW:hover .annB{opacity:1}@media (hover:none){.annB{opacity:.9}}
+.annTag{position:absolute;left:4px;bottom:4px;font-size:10px;background:rgba(239,68,68,.9);color:#fff;border-radius:6px;padding:0 5px}
+#modal.annM .in{max-width:min(1300px,98vw)}
+.ann{display:flex;flex-direction:column;gap:8px;height:min(94vh,960px)}
+.annBar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;background:#fff;border-radius:10px;padding:6px 8px}
+.annBar button{padding:4px 9px;min-width:34px}
+.annBar .tl{font-size:16px;font-weight:700}.annBar .tl.on,.annBar .wd.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.annBar .cl{width:24px;min-width:24px;height:24px;border-radius:50%;padding:0;border:2px solid #e2e8f0}.annBar .cl.on{outline:3px solid var(--accent);outline-offset:1px}
+.annBar .sep{width:1px;height:22px;background:#e2e8f0;margin:0 4px}
+.annStage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center}
+#annCv{touch-action:none;cursor:crosshair;border-radius:6px;background:#000}
+.annTxt{position:absolute;width:220px;padding:4px 8px;font-weight:700;font-size:16px;border:2px solid var(--accent);background:rgba(255,255,255,.95);z-index:2}
+.annHint{font-size:12px;color:#cbd5e1;text-align:center}
+.todoL{font-size:11.5px;color:#c2410c;font-weight:700;margin-top:3px}
+.todoBox{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:13px}.todoBox>b{color:#c2410c;font-size:12px}
+.todoI{display:flex;gap:10px;flex-wrap:wrap;padding:4px 6px;border-radius:6px;cursor:pointer}.todoI:hover{background:#ffedd5}.todoA{color:#9a3412}
+#moreMenu{position:fixed;z-index:65;display:none;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.18);padding:5px;min-width:240px}
+#moreMenu button{display:block;width:100%;text-align:left;border:none;background:none;padding:8px 10px;border-radius:7px}#moreMenu button:hover{background:#f1f5f9}
+.arcLink{text-align:center;padding:12px}
+.phFix{font-size:11.5px;font-weight:700;border-radius:10px;padding:2px 9px;white-space:nowrap}
+.phFix.p0{background:#fee2e2;color:#b91c1c}.phFix.p1{background:#ede9fe;color:#5b21b6}.phFix.p2{background:#d1fae5;color:#065f46}
+.chead .phFix{font-size:13px;padding:3px 10px}
+.roleNote{font-size:12px;color:#1e40af;background:#eff6ff;border-radius:8px;padding:6px 10px;margin-bottom:4px}
+.gWrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.gSvg{width:220px;height:170px;background:#f8fafc;border-radius:10px;flex:none}
+.gTips{margin:0;padding-left:18px;line-height:1.9;font-size:14px;flex:1;min-width:200px}
+.gLink{font-size:10.5px;color:var(--accent);text-decoration:underline}
+.stBig{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.stBig div{border:1px solid #cbd5e1;border-radius:8px;padding:10px;text-align:center}.stBig b{display:block;font-size:26px;color:var(--navy)}.stBig span{font-size:11px;color:#475569}
+.stH{font-size:13px;margin:14px 0 4px;color:var(--navy)}
+.stBars{display:flex;align-items:flex-end;gap:6px;height:130px;border-bottom:1px solid #94a3b8;padding:0 4px}
+.stBars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.stBars i{display:block;width:70%;max-width:36px;background:#3b5bdb;border-radius:3px 3px 0 0;min-height:1px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.stBars .n{font-size:10.5px;color:#334155}.stBars .m{font-size:10px;color:#64748b;margin-top:2px;position:relative;top:16px;white-space:nowrap}
+/* chat */
+.chat{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
+.chat .chd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--navy);text-align:center}
+.chat .chd small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
+.msgs{flex:1;overflow:auto;padding:12px;background:#f7f8fc}
+.msg{max-width:86%;margin-bottom:10px}
+.msg .who{font-size:11px;color:var(--muted);margin:0 4px 2px}
+.msg .b{padding:8px 11px;border-radius:12px;background:#fff;border:1px solid var(--line);white-space:pre-wrap;line-height:1.6;word-break:break-word}
+.msg.me{margin-left:auto}
+.msg.me .who{text-align:right}
+.msg.me .b{background:var(--accent);color:#fff;border-color:var(--accent)}
+.msg .b img{display:block;max-width:220px;max-height:180px;border-radius:8px;margin-top:4px;cursor:zoom-in;background:#111}
+.msg.sys{max-width:100%;text-align:center}
+.msg.sys .b{display:inline-block;background:#eef2f7;border:none;color:#475569;font-size:12px;padding:4px 10px}
+.cin{border-top:1px solid var(--line);padding:8px;display:flex;gap:6px;align-items:flex-end}
+.cin textarea{min-height:40px;max-height:140px}
+.cin .att{padding:6px 9px}
+.pend{display:flex;gap:6px;padding:0 8px 6px;flex-wrap:wrap}
+.pend span{position:relative}
+.pend img{width:56px;height:56px;object-fit:cover;border-radius:6px}
+.pend button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;padding:0;font-size:11px}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+#modal.on{display:flex}
+#modal .in{background:#fff;border-radius:14px;padding:18px;max-width:640px;width:100%;max-height:92vh;overflow:auto}
+#modal.lb{background:rgba(15,23,42,.95)!important}
+#modal.lb .in{background:transparent;max-width:min(1200px,96vw);width:100%;padding:0;overflow:visible}
+.gal{display:flex;flex-direction:column;gap:10px;color:#fff;height:min(92vh,900px)}
+.galTop{display:flex;align-items:center;gap:12px}.galCap{font-weight:700;font-size:15px;flex:1}.galN{font-size:12px;color:#cbd5e1}
+.galX{background:rgba(255,255,255,.12);border:none;color:#fff;font-size:22px;width:38px;height:38px;border-radius:50%;padding:0}
+.galMain{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center}
+.galMain img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;user-select:none}
+.galNav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:none;border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font-size:34px;line-height:1;padding:0}
+.galNav:hover{background:rgba(255,255,255,.28);border:none}.galNav:disabled{opacity:.2}.galNav.l{left:4px}.galNav.r{right:4px}
+.galStrip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;flex:none;scroll-behavior:smooth}
+.galStrip div{flex:none;width:112px;cursor:pointer;border:3px solid transparent;border-radius:8px;overflow:hidden;background:#0f172a;opacity:.65;text-align:center}
+.galStrip div:hover{opacity:.9}.galStrip div.on{border-color:#60a5fa;opacity:1}
+.galStrip img{width:100%;height:74px;object-fit:cover;display:block}
+.galStrip span{display:block;font-size:10.5px;color:#cbd5e1;padding:2px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chk{display:flex;align-items:center;gap:6px;font-size:13.5px;margin:4px 0}
+.chk input{width:auto}
+/* mobile */
+.mnav{display:none}
+@media (max-width:900px){
+  header{display:none}
+  #mhead{display:flex!important}
+  .banner .bl{display:none}.banner .bs{display:inline!important}
+  .banner{font-size:11px;padding:3px 10px}
+  html,body{height:100%;overflow:hidden}
+  body{display:flex;flex-direction:column;height:100dvh}
+  #mhead,.banner{flex:none}
+  .app{grid-template-columns:1fr;flex:1;min-height:0;height:auto}
+  .app>.pane{display:none}.app>.pane.mon{display:flex;flex-direction:column}
+  .main.mon{display:block!important;padding:12px 12px 90px}
+  .grid2,.grid3{grid-template-columns:1fr}
+  input,textarea,select{font-size:16px}
+  .ci{padding:12px 14px}.ci .t{font-size:16px}
+  .chead{gap:6px;margin-bottom:8px}.chead h2{display:none}
+  .chead .pidS{display:none}
+  .tabs{position:sticky;top:-12px;z-index:4;background:var(--bg);margin:0 -12px 12px;padding:0 4px;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{padding:10px 12px;white-space:nowrap;font-size:14px}
+  .card{padding:12px;border-radius:12px}
+  .chat .chd{display:none}
+  .cin{padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  .cin textarea{font-size:16px}
+  .msg{max-width:92%}
+  .mAct.on{display:flex!important}
+  .mAct{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,255,255,.96);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom));display:flex;gap:8px;backdrop-filter:blur(6px)}
+  .mAct button{flex:1;padding:12px;font-size:15px;border-radius:10px}
+  .chead>button{display:none}
+  .lhead>.row:first-child>b{display:none}
+  .lhead>.row:first-child{justify-content:flex-end!important}
+  .slot .cap{font-size:10.5px}
+  .rpBtns{flex-direction:column;align-items:stretch!important}.rpBtns button{width:100%;padding:10px}
+  .gal{height:calc(100dvh - 24px)}.galNav{display:none}
+  #modal .in{border-radius:16px 16px 0 0;max-height:88dvh}
+  #modal:not(.lb){align-items:flex-end;padding:0}
+  #modal:not(.lb) .in{max-width:100%}
+  .annBar{gap:2px}.annBar button{min-width:30px;padding:4px 6px}
+  .setBar{flex-wrap:nowrap;overflow-x:auto}
+  .setBar button{flex:none}
+  .dashTab td:nth-child(5),.dashTab th:nth-child(5){display:none}
+}
+#mhead{display:none;height:50px;background:var(--navy);color:#fff;align-items:center;gap:4px;padding:0 6px;z-index:30}
+#mhead .mt{flex:1;text-align:center;font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mhead .mt small{display:block;font-size:10.5px;font-weight:400;color:#c7d2fe}
+#mhead button{background:transparent;border:none;color:#fff;font-size:20px;width:42px;height:42px;padding:0;position:relative;border-radius:10px}
+#mhead button:active{background:rgba(255,255,255,.15)}
+#mhead .bn{position:absolute;top:4px;right:2px;background:#ef4444;color:#fff;border-radius:9px;font-size:10px;font-weight:700;padding:0 4px;min-width:15px;line-height:15px}
+.banner .bs{display:none}
+.mAct{display:none}
+.mSheet button.rl{display:block;width:100%;text-align:left;padding:12px;margin-bottom:6px;font-size:15px}
+.mSheet button.rl.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+#roleSel{display:none;width:auto;padding:4px 8px;font-size:13px;border-radius:8px}
+header .narT{display:none}
+.cin button.primary{white-space:nowrap}
+.card.submitBar{position:sticky;top:-16px;z-index:3;box-shadow:0 4px 12px rgba(15,23,42,.06)}
+
+/* ===== 完成版：ログイン画面・アカウント ===== */
+body.gated > header, body.gated > #mhead, body.gated > .app, body.gated > .mAct{visibility:hidden}
+#gate{position:fixed;inset:0;z-index:200;background:linear-gradient(160deg,#eef2ff,#f8fafc);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.gbox{background:#fff;border-radius:16px;box-shadow:0 10px 40px rgba(15,23,42,.12);padding:28px 26px;width:100%;max-width:420px}
+.glogo{font-weight:800;color:var(--navy);font-size:22px;margin-bottom:14px;letter-spacing:.02em}
+.gbox p{line-height:1.7;margin:8px 0}.gbox .small{font-size:12.5px}
+.gbox input,.gbox select{display:block;width:100%;margin:8px 0;padding:11px 12px;font-size:16px;box-sizing:border-box}
+.gbtn{display:block;width:100%;margin:8px 0;padding:12px;font-size:15px}
+.gbtn b{font-family:Arial,sans-serif}
+.gor{text-align:center;color:#94a3b8;font-size:12px;margin:10px 0}
+.gmsg{color:#b91c1c;font-size:13px;min-height:1em;margin-top:6px;white-space:pre-wrap}
+.gwho{margin-top:16px;font-size:12px;color:#64748b;text-align:center}
+.gdet{margin-top:14px;border-top:1px solid #e2e8f0;padding-top:10px}.gdet summary{cursor:pointer;color:var(--navy);font-weight:600}
+.syncSt{font-size:12px;color:#c7d2fe;margin-right:6px;white-space:nowrap}.syncSt.err{color:#fecaca;font-weight:700}
+.meBtn{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clinicN{color:#c7d2fe;font-size:13px;margin-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acList button{display:block;width:100%;text-align:left;padding:12px;margin:6px 0;font-size:15px}
+.memTab{width:100%;border-collapse:collapse;margin:6px 0}.memTab td{padding:6px 4px;border-bottom:1px solid #e2e8f0;vertical-align:middle}
+.memTab select{width:auto;padding:4px}.mini.danger{color:#b91c1c}
+.invF{display:grid;grid-template-columns:1fr 1fr;gap:6px}.invF button{grid-column:span 2}
+@media (max-width:900px){.invF{grid-template-columns:1fr}.invF button{grid-column:auto}.clinicN{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">Ortho Notes Link</span><span class="clinicN" id="clinicName"></span>
+  <span class="sp"></span><span class="syncSt" id="syncSt"></span>
+  <button class="hbtn bell" id="bellBtn" onclick="openBell()" title="お知らせ">🔔<span class="bn"></span></button>
+  <button class="hbtn meBtn" id="meBtn" onclick="openAccount()" title="アカウント・メンバー"></button>
+</header>
+<div id="mhead"></div>
+<div class="app" id="app">
+  <div class="pane list" id="listPane"></div>
+  <div class="pane main" id="mainPane"></div>
+  <div class="pane chat" id="chatPane"></div>
+</div>
+<div class="mAct" id="mAct"></div>
+<div id="modal" onclick="if(event.target===this&&!ANN)closeModal()"><div class="in" id="modalIn"></div></div>
+
+<script>
+'use strict';
+/* ====== 定義 ====== */
+let DENTISTS = [];   // 医院のメンバー（担当医）から作る
+let SUP_NAME = '監修医';
+const PHOTO_GROUPS = [
+  {t:'顔貌写真', items:[['fF', '正面', 1], ['fS', '側貌', 1], ['fSm', 'スマイル', 1]]},
+  {t:'口腔内写真', items:[['iF', '正面', 1], ['iR', '右側方', 1], ['iL', '左側方', 1], ['iU', '上顎咬合面', 1], ['iLo', '下顎咬合面', 1]]},
+  {t:'レントゲン', items:[['pano', 'パノラマ', 1], ['ceph', 'セファロ側面', 1], ['cephPA', 'セファロ正面', 0]]},
+];
+const PHOTO_NAME = {}; PHOTO_GROUPS.forEach(g => g.items.forEach(([k, n]) => { PHOTO_NAME[k] = g.t.replace('写真', '') + '・' + n; }));
+const TEXT_FIELDS = [['name', '患者氏名', 1], ['pid', '患者ID（カルテ番号など）', 0], ['age', '年齢', 1], ['sex', '性別', 1], ['cc', '主訴', 1], ['history', '既往歴・全身疾患・服薬', 0], ['habits', '習癖・その他の所見', 0], ['question', '監修医に相談したいこと', 1]];
+const PHASES = ['相談待ち', '診断待ち', '治療開始待ち', 'Leveling中', '牽引中', 'AR中', 'Detailing中', '保定中', 'その他'];
+const PHASE_CLS = {'相談待ち':'p0', '診断待ち':'p1', '治療開始待ち':'p2', 'Leveling中':'p3', '牽引中':'p4', 'AR中':'p5', 'Detailing中':'p6', '保定中':'p7', 'その他':'p8'};
+const phaseOf = c => (c.status !== 'treating' ? ({submitted:'相談待ち', needmore:'相談待ち', reviewing:'診断待ち', shared:'治療開始待ち'})[c.status] : null) || c.phase || ({submitted:'相談待ち', needmore:'相談待ち', reviewing:'診断待ち', shared:'治療開始待ち', treating:'Leveling中'})[c.status] || '相談待ち';
+const phaseText = c => phaseOf(c) === 'その他' ? (c.phaseOther || 'その他') : phaseOf(c);
+function autoPhase(c, p){ if (PHASES.indexOf(phaseOf(c)) <= PHASES.indexOf(p) && PHASES.indexOf(phaseOf(c)) < 3) c.phase = p; }
+const TREAT_PH = ['Leveling中', '牽引中', 'AR中', 'Detailing中', '保定中', 'その他'];
+function phaseSel(c){
+  if (c.status === 'draft') return `<span class="st draft">下書き</span>`;
+  const extra = c.status === 'needmore' ? '<span class="st needmore">追加資料待ち</span>' : '';
+  if (c.status !== 'treating') return `<span class="phFix ${PHASE_CLS[phaseOf(c)]}" title="提出・共有などで自動で変わります">${esc(phaseOf(c))}</span>${extra}`;
+  const cur = TREAT_PH.includes(phaseOf(c)) ? phaseOf(c) : 'Leveling中';
+  return `<select class="phSel ${PHASE_CLS[cur]}" ${isDir() ? 'disabled' : ''} title="治療の段階を変える" onclick="event.stopPropagation()" onchange="setPhase('${c.id}',this.value)">${TREAT_PH.map(p => `<option value="${p}" ${cur === p ? 'selected' : ''}>${p === 'その他' && cur === 'その他' ? esc(c.phaseOther || 'その他') : p === 'その他' ? 'その他（自由記載）…' : p}</option>`).join('')}${cur === 'その他' ? '<option value="__edit">✎ 書き直す…</option>' : ''}</select>${extra}`;
+}
+// 「その他」：自由に書けるウィンドウを出す（ブラウザの入力ダイアログは環境によって出ないため使わない）
+function openPhaseOther(c){
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">ステータスを自由に書く</h3><div class="muted">${esc(pname(c))}</div>
+    <input id="phOther" maxlength="20" placeholder="例：拡大中、TAD埋入待ち、保定前チェック" value="${esc(c.phase === 'その他' ? c.phaseOther || '' : '')}" onkeydown="if(event.key==='Enter'&&!event.isComposing)saveOther('${c.id}')" style="margin-top:8px">
+    <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:8px">${['拡大中', 'TAD埋入待ち', '抜歯待ち', '中断中', '経過観察'].map(x => `<button class="mini" onclick="$('#phOther').value='${x}'">${x}</button>`).join('')}</div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="closeModal()">やめる</button><button class="primary" onclick="saveOther('${c.id}')">決定</button></div>`;
+  openModal(); setTimeout(() => $('#phOther').focus(), 30);
+}
+function saveOther(id){
+  const c = S.cases.find(x => x.id === id), t = $('#phOther').value.trim(); if (!t) return $('#phOther').focus();
+  c.phase = 'その他'; c.phaseOther = t; c.updated = now(); addSys(c, `${myName()}がステータスを「${t}」に変更しました`); closeModal(); save(true); render();
+}
+function setPhase(id, v){
+  const c = S.cases.find(x => x.id === id); if (!c) return;
+  if (v === 'その他' || v === '__edit'){ renderList(); if (curCase()) renderMain(); return openPhaseOther(c); }
+  c.phase = v; c.updated = now(); addSys(c, `${myName()}がステータスを「${phaseText(c)}」に変更しました`); save(true); render();
+}
+const pname = c => (c.info.name || '').trim() || c.info.pid || '（名前未入力）';
+const STATUS = {draft:'下書き', submitted:'新規提出', needmore:'追加資料待ち', reviewing:'診断中', shared:'方針共有済み', treating:'治療中'};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c]);
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const now = () => Date.now();
+const fmtT = t => { const d = new Date(t), td = new Date(); const hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; return d.toDateString() === td.toDateString() ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`; };
+const fmtD = t => { const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
+
+/* ====== 保存と同期は core.js（暗号化してFirebaseへ） ====== */
+let S = null;
+
+/* ====== 役（ロール） ====== */
+let ROLE = '';   // 'sup' / 'dir' / 'den:<uid>'（ログイン後に core.js が決める）
+const isSup = () => ROLE === 'sup';
+const isDir = () => ROLE === 'dir';
+const isDen = () => ROLE.startsWith('den:');
+const seeAll = () => isSup() || isDir();
+const myDen = () => ROLE.startsWith('den:') ? ROLE.slice(4) : null;
+const myName = () => (LINK.me && LINK.me.name) || '';
+const denName = id => (DENTISTS.find(d => d.id === id) || {}).name || '';
+
+/* ====== 画面の状態 ====== */
+const UI = {caseId:null, tab:'data', mpane:'list', pend:[], filter:'all', q:'', den:'', group:true};
+const allMine = () => S.cases.filter(c => seeAll() ? c.status !== 'draft' : c.dentist === myDen());
+const visibleCases = () => allMine().filter(c => UI.showArc ? c.archived : !c.archived).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+const curCase = () => S.cases.find(c => c.id === UI.caseId);
+function readKey(){ return isSup() ? 'sup' : ROLE; }
+function otherReadKey(c){ return isSup() ? 'den:' + c.dentist : isDen() ? 'sup' : null; }
+function cmtAll(c){ return (c.reports || []).flatMap(r => (r.comments || []).map(x => Object.assign({rid:r.id}, x))); }
+function unread(c){ if (isDir()) return 0; const last = (S.read[readKey()] || {})[c.id] || 0, me = isSup() ? 'sup' : 'den'; return (S.msgs[c.id] || []).filter(m => m.ts > last && m.role !== me && m.role !== 'sys').length + cmtAll(c).filter(m => m.ts > last && m.role !== me).length + (isSup() ? (c.reports || []).filter(r => r.ts > last).length : 0); }
+function markRead(c){ if (!c) return; const k = readKey(); S.read[k] = S.read[k] || {}; const last = Math.max(0, ...(S.msgs[c.id] || []).map(m => m.ts), ...cmtAll(c).map(m => m.ts), ...(c.reports || []).map(r => r.ts || 0)); if ((S.read[k][c.id] || 0) < last){ S.read[k][c.id] = last; save(); } }
+function missing(c){
+  const m = [];
+  TEXT_FIELDS.forEach(([k, n, r]) => { if (r && !String(c.info[k] || '').trim()) m.push(n); });
+  PHOTO_GROUPS.forEach(g => g.items.forEach(([k, n, r]) => { if (r && !c.photos[k]) m.push(PHOTO_NAME[k]); }));
+  return m;
+}
+function reqTotal(){ return TEXT_FIELDS.filter(f => f[2]).length + PHOTO_GROUPS.reduce((a, g) => a + g.items.filter(i => i[2]).length, 0); }
+function addSys(c, text){ (S.msgs[c.id] = S.msgs[c.id] || []).push({id:uid(), role:'sys', text, ts:now()}); }
+function setStatus(c, st, sysText){ c.status = st; c.updated = now(); if (sysText) addSys(c, sysText); }
+
+/* ====== 描画 ====== */
+function render(){ renderRole(); renderList(); renderMain(); renderChat(); renderMnav(); renderBell(); }
+function remoteRender(){ renderChat(); renderList(); renderBell(); notifyNew(); if (isM()){ renderMHead(); renderMAct(); } const a = document.activeElement; const busy = a && $('#mainPane').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && (a.tagName === 'SELECT' || String(a.value || '').trim());
+  if (!busy){ const fsel = a && a.closest && a.closest('.rep') ? '#' + a.closest('.rep').id + ' .cmtIn input' : null; const y = $('#mainPane').scrollTop; renderMain(); $('#mainPane').scrollTop = y; if (fsel && $(fsel)) $(fsel).focus(); } }
+function renderRole(){
+  $('#meBtn').textContent = '👤 ' + myName();
+  $('#clinicName').textContent = LINK.clinic ? LINK.clinic.name : '';
+  document.title = `${LINK.clinic ? LINK.clinic.name + '｜' : ''}Ortho Notes Link`;
+}
+const isM = () => matchMedia('(max-width:900px)').matches;
+matchMedia('(max-width:900px)').addEventListener('change', () => render());
+function renderMnav(){ renderMHead(); renderPanes(); renderMAct(); }
+function renderMHead(){
+  const h = $('#mhead'); if (!h) return; const c = curCase(), n = myEvents().filter(e => e.unread).length;
+  h.innerHTML = `${c ? `<button onclick="mBack()" title="戻る">‹</button>` : `<button onclick="mMenu()" title="メニュー">☰</button>`}
+    <div class="mt">${c ? esc(pname(c)) + `<small>${esc(seeAll() ? denName(c.dentist) : SUP_NAME + 'に相談中')}</small>` : (UI.showArc ? 'アーカイブ済み' : seeAll() ? 'すべての症例' : 'わたしの症例') + `<small>${esc(myName())}・${esc(LINK.clinic ? LINK.clinic.name : '')}</small>`}</div>
+    ${isDir() ? '<span style="width:42px"></span>' : `<button onclick="openBell()" title="お知らせ">🔔${n ? `<span class="bn">${n}</span>` : ''}</button>`}${c ? `<button onclick="moreMenu('${c.id}', event)" title="その他">⋯</button>` : `<button onclick="openAccount()" title="アカウント">👤</button>`}`;
+}
+function mBack(){ if (UI.tab === 'chat'){ UI.tab = UI.prevTab || 'data'; } else { UI.caseId = null; } render(); }
+function mMenu(){ openAccount(); }
+function renderPanes(){
+  if (!isM()){ ['list', 'main', 'chat'].forEach(k => $('#' + k + 'Pane').classList.remove('mon')); return; }
+  const k = !UI.caseId ? 'list' : UI.tab === 'chat' ? 'chat' : 'main';
+  ['list', 'main', 'chat'].forEach(x => $('#' + x + 'Pane').classList.toggle('mon', x === k));
+  if (k === 'chat'){ markRead(curCase()); scrollChat(); }
+}
+function renderMAct(){
+  const el = $('#mAct'), c = curCase(); if (!el) return;
+  let b = '';
+  if (isM() && c && UI.tab !== 'chat'){
+    if (isDen() && ['shared', 'treating'].includes(c.status) && !c.treatStartDate) b = `<button class="primary" onclick="startTreat()">▶ 治療開始</button>`;
+    else if (isDen() && c.status === 'treating' && UI.tab !== 'progress') b = `<button class="primary" onclick="goReport()">📷 経過を送る</button>`;
+    else if (isSup() && ['submitted', 'reviewing'].includes(c.status) && UI.tab !== 'dx') b = `<button class="primary" onclick="UI.tab='dx';render()">診断・治療方針を書く</button>`;
+    if (b || unread(c)) b += `<button onclick="UI.prevTab=UI.tab;UI.tab='chat';render()">💬 チャット${unread(c) ? ` <span class="badge">${unread(c)}</span>` : ''}</button>`;
+  }
+  el.innerHTML = b; el.classList.toggle('on', !!b);
+}
+
+/* 要対応：その症例で「次に何をすればよいか」 */
+function todos(c){
+  const t = [];
+  if (isSup()){
+    if (c.status === 'submitted') t.push({k:'dx', s:'新しく提出されました', a:'資料を確認して、診断・治療方針を作成'});
+    if (c.status === 'reviewing') t.push({k:'dx', s:'診断・治療方針が未共有', a:'書き終えたら「先生に共有する」'});
+    (c.reports || []).forEach(r => { const cm = (r.comments || []).filter(x => !x.deleted), lastSup = Math.max(0, ...cm.filter(x => x.role === 'sup').map(x => x.ts)), lastDen = Math.max(r.ts || 0, ...cm.filter(x => x.role === 'den').map(x => x.ts));
+      if (lastDen > lastSup) t.push({k:'progress', s:`${r.date.replace(/-/g, '/')}の経過報告に未返信`, a:'経過タブでコメント・指導', rid:r.id}); });
+  } else if (isDen()){
+    if (c.status === 'draft') t.push({k:'data', s:'まだ提出していません', a:'資料をそろえて「監修医に提出する」'});
+    if (c.status === 'needmore') t.push({k:'data', s:'監修医から追加資料の依頼', a:'黄色の枠の資料を入れて「再提出」'});
+    if (c.status === 'shared' && !c.treatStartDate) t.push({k:'dx', s:'治療方針が共有されました', a:'患者さんに説明して「▶ 治療開始」'});
+  }
+  return t;
+}
+function listShown(){
+  const cs = visibleCases(), f = UI.filter, q = (UI.q || '').trim().toLowerCase();
+  return cs.filter(c => f === 'all' || (f === 'todo' ? todos(c).length : true))
+    .filter(c => !seeAll() || !UI.den || c.dentist === UI.den)
+    .filter(c => !q || [c.info.name, c.info.pid, c.info.cc, phaseText(c), denName(c.dentist)].some(v => String(v || '').toLowerCase().includes(q)));
+}
+function listItem(c){ const u = unread(c), miss = missing(c).length;
+      return `<div class="ci ${c.id === UI.caseId ? 'on' : ''}" onclick="openCase('${c.id}')"><div class="t">${esc(pname(c))}${c.info.pid && c.info.name ? `<small class="pidS">${esc(c.info.pid)}</small>` : ''}${u ? `<span class="badge">${u}</span>` : ''}</div>
+        <div class="s">${phaseSel(c)}${seeAll() ? `<span>${esc(denName(c.dentist))}</span>` : ''}${c.info.age ? `<span>${esc(c.info.age)}歳</span>` : ''}${c.treatStartDate ? `<span class="lm">開始${treatMonths(c).toFixed(1)}か月</span>` : ''}</div>
+        ${todos(c).length ? `<div class="todoL">▶ ${esc(todos(c)[0].s)}${todos(c).length > 1 ? ` ほか${todos(c).length - 1}件` : ''}</div>` : ''}<div class="s">${esc((c.info.cc || '').slice(0, 24))}${edRecent(c) ? '<span class="edMini">編集済み</span>' : ''}</div>${miss ? warnIco(c) : ''}</div>`; }
+function renderListItems(){
+  const shown = listShown(), el = $('#listItems'); if (!el) return;
+  let h = '';
+  if (!shown.length) h = `<div class="empty">${UI.q ? '見つかりませんでした。' : seeAll() ? '提出された症例はまだありません。' : '「＋ 新しい症例」から提出できます。'}</div>`;
+  else if (seeAll() && UI.group){
+    const order = UI.sort === 'den' ? DENTISTS.map(d => d.id) : DENTISTS.map(d => d.id);
+    for (const id of order){ const g = shown.filter(c => c.dentist === id); if (!g.length) continue; h += `<div class="lgrp">${esc(denName(id))}<span>${g.length}件</span></div>` + g.map(listItem).join(''); }
+  } else h = shown.map(listItem).join('');
+  const arcN = allMine().filter(c => c.archived).length;
+  if (arcN || UI.showArc) h += `<div class="arcLink"><button class="mini" onclick="UI.showArc=!UI.showArc;UI.caseId=null;render()">${UI.showArc ? '← 通常の一覧に戻る' : `🗄 アーカイブ済み ${arcN}件を見る`}</button></div>`;
+  el.innerHTML = h;
+}
+function renderList(){
+  const cs = visibleCases();
+  const todoN = cs.filter(c => todos(c).length).length;
+  const keepFocus = document.activeElement && document.activeElement.id === 'listQ', pos = keepFocus ? document.activeElement.selectionStart : 0;
+  $('#listPane').innerHTML = `<div class="lhead">
+      <div class="row" style="justify-content:space-between"><b>${UI.showArc ? 'アーカイブ済みの症例' : seeAll() ? 'すべての先生の症例' : esc(myName()) + 'の症例'}</b>${!isDen() ? '' : `<button class="primary mini" onclick="newCase()">＋ 新しい症例</button>`}</div>
+      <div class="qbox"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="listQ" placeholder="患者名・ID・主訴で検索" value="${esc(UI.q || '')}" oninput="UI.q=this.value;renderListItems()"><button class="qx" title="消す" onclick="UI.q='';renderList()">×</button></div>
+      ${seeAll() ? `<div class="row" style="gap:4px;margin-top:6px"><select class="denSel" onchange="UI.den=this.value;renderListItems()"><option value="">すべての先生</option>${DENTISTS.map(d => `<option value="${d.id}" ${UI.den === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
+        <label class="chk" style="margin:0;font-size:12px;white-space:nowrap"><input type="checkbox" ${UI.group ? 'checked' : ''} onchange="UI.group=this.checked;renderListItems()"> 先生ごとに並べる</label></div>` : ''}
+      <div class="row" style="gap:4px;margin-top:8px">${[['all', 'すべて'], ['todo', 'あなたの対応待ち' + (todoN ? ` ${todoN}` : '')]].filter(([k]) => !(k === 'todo' && isDir())).map(([k, t]) => `<button title="${k === 'todo' ? (isSup() ? '新しく提出された症例、方針を共有していない症例、返信していない経過報告' : 'まだ提出していない症例、追加資料の依頼、治療開始待ちの症例') : ''}" class="mini ${UI.filter === k ? 'primary' : ''}" onclick="UI.filter='${k}';renderList()">${t}</button>`).join('')}</div></div>
+    <div class="items" id="listItems"></div>`;
+  renderListItems();
+  if (keepFocus){ const i = $('#listQ'); i.focus(); i.setSelectionRange(pos, pos); }
+}
+function openCase(id){ if (UI.editBase && UI.editBase !== id) cancelEditBase(); UI.caseId = id; UI.setId = 'base'; const c = curCase(); UI.tab = (isDen() && ['draft', 'needmore'].includes(c.status)) ? 'data' : (isSup() && ['submitted', 'reviewing'].includes(c.status) ? 'data' : UI.tab || 'data'); UI.pend = []; render(); }
+
+function renderMain(){
+  if (!isM() && UI.tab === 'chat') UI.tab = 'data';
+  const c = curCase(), el = $('#mainPane');
+  if (!c && seeAll()){ el.innerHTML = dashboard(); return; }
+  if (!c){ el.innerHTML = `<div class="empty"><h3 style="color:var(--navy)">${esc(myName())}としてログイン中</h3><p>左の一覧から症例を選んでください。</p>
+      <p class="muted" style="max-width:520px;margin:12px auto;line-height:1.8">試し方：右上の「もう一方の役を別タブで開く」で、先生役と監修医役の画面を2つ並べてください。片方でチャットを送ったり提出したりすると、もう片方にすぐ反映されます。</p></div>`; return; }
+  const tabs = [['data', '提出データ'], ['dx', isM() ? '方針' : '診断・治療方針'], ['progress', `経過${c.reports.length ? `（${c.reports.length}）` : ''}`]].concat(isM() ? [['chat', `チャット${unread(c) ? ` 🔴${unread(c)}` : ''}`]] : []);
+  el.innerHTML = `<div class="chead"><h2>${esc(pname(c))}${c.info.name && c.info.pid ? `<small class="pidS">${esc(c.info.pid)}</small>` : ''}</h2>${phaseSel(c)}
+      <span class="muted">${esc(denName(c.dentist))}${c.submittedAt ? '・提出 ' + fmtD(c.submittedAt) : ''}</span>${treatChip(c)}<span style="flex:1"></span>${caseActions(c)}</div>
+    ${todos(c).length ? `<div class="todoBox"><b>あなたの対応待ち</b>${todos(c).map(t => `<div class="todoI" onclick="UI.tab='${t.k}';renderMain();${t.rid ? `setTimeout(()=>{const e=document.getElementById('rep_${t.rid}');if(e){e.scrollIntoView({block:'center'});const i=e.querySelector('.cmtIn input');if(i)i.focus();}},50)` : ''}"><span>${esc(t.s)}</span><span class="todoA">→ ${esc(t.a)}</span></div>`).join('')}</div>` : ''}
+    <div class="tabs">${tabs.map(([k, t]) => `<button class="${UI.tab === k ? 'on' : ''}" onclick="${k === 'chat' ? `UI.prevTab=UI.tab;UI.tab='chat';render()` : `UI.tab='${k}';renderMain();renderMAct()`}">${t}</button>`).join('')}</div>
+    <div id="tabBody">${UI.tab === 'dx' ? tabDx(c) : UI.tab === 'progress' ? tabProgress(c) : tabData(c)}</div>`;
+}
+function caseActions(c){
+  if (c.status === 'draft') return isDen() ? `<button class="mini" onclick="moreMenu('${c.id}', event)">…その他</button>` : '';
+  let prim = '';
+  if (isDen() && ['shared', 'treating'].includes(c.status) && !c.treatStartDate) prim = `<button class="primary" onclick="startTreat()">▶ 治療開始</button>`;
+  else if (isDen() && c.status === 'treating') prim = `<button class="primary" onclick="goReport()">📷 経過を送る</button>`;
+  else if (isSup() && ['submitted', 'reviewing'].includes(c.status)) prim = `<button class="primary" onclick="UI.tab='dx';renderMain()">診断・治療方針を書く</button>`;
+  return prim + `<button onclick="moreMenu('${c.id}', event)">…その他</button>`;
+}
+function moreMenu(id, ev){
+  ev.stopPropagation(); const c = S.cases.find(x => x.id === id), it = [];
+  if (c.status !== 'draft') it.push(['📑 説明資料（PDF）', `openDoc('${id}')`]);
+  if (seeAll() && c.status !== 'draft') it.push(['📄 指導記録', `openRecord('${id}')`]);
+  if (isSup() && c.status !== 'draft') it.push(['↓ 提出データをまとめてダウンロード', 'dlAll()'], ['📨 追加資料を依頼', 'askMore()']);
+  if (isDen() && c.status === 'treating' && c.treatStartDate) it.push(['🗓 治療開始日を直す・取り消す', 'startTreat(true)']);
+  if (!isDir() && c.status !== 'draft') it.push([c.archived ? '📂 アーカイブから戻す' : '🗄 アーカイブする（一覧から隠す）', `toggleArchive('${id}')`]);
+  if (isDen() && c.status === 'draft') it.push(['🗑 この下書きを削除', 'delCase()']);
+  let m = $('#moreMenu'); if (!m){ m = document.createElement('div'); m.id = 'moreMenu'; document.body.appendChild(m); }
+  m.innerHTML = it.map(([t, f]) => `<button onclick="$('#moreMenu').style.display='none';${f}">${t}</button>`).join('');
+  if (isM()){ m.style.display = 'block'; m.style.left = '8px'; m.style.right = '8px'; m.style.top = 'auto'; m.style.bottom = 'calc(8px + env(safe-area-inset-bottom))'; return; }
+  m.style.right = 'auto'; m.style.bottom = 'auto';
+  const r = ev.currentTarget.getBoundingClientRect(); m.style.display = 'block'; m.style.top = (r.bottom + 4) + 'px'; m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px';
+}
+document.addEventListener('click', () => { const m = $('#moreMenu'); if (m) m.style.display = 'none'; });
+function goReport(){ UI.tab = 'progress'; renderMain(); renderMAct(); setTimeout(() => { const t = $('#rpText'); if (t){ t.scrollIntoView({block:'center'}); t.focus(); } }, 50); }
+function toggleArchive(id){
+  const c = S.cases.find(x => x.id === id); c.archived = !c.archived; c.updated = now();
+  addSys(c, `${myName()}が${c.archived ? 'アーカイブしました' : 'アーカイブから戻しました'}`); if (c.archived) UI.caseId = null; save(true); render();
+}
+
+/* --- 提出データ：時点ごとのタブ（初診時・治療開始〇か月など） --- */
+function cs(c){ c = c || curCase(); const id = UI.setId; if (!c || !id || id === 'base') return c; return (c.sets || []).find(x => x.id === id) || c; }
+function sortedSets(c){ return (c.sets || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')); }
+function setLabel(c, st){
+  if (st.kind === 'custom') return st.label || '資料';
+  if (st.kind === 'end') return '動的治療終了時';
+  if (st.kind === 'retain'){ const e = (c.sets || []).find(x => x.kind === 'end'); const m = e ? monthsFrom(e.date, st.date) : null; return m != null && m >= 0.5 ? `保定${m < 12 ? Math.round(m) + 'か月' : Math.floor(m / 12) + '年' + (Math.round(m % 12) ? Math.round(m % 12) + 'か月' : '')}` : '保定開始時'; }
+  if (!c.treatStartDate) return '治療中（' + (st.date || '').replace(/-/g, '/') + '）';
+  const m = monthsFrom(c.treatStartDate, st.date);
+  if (m < 0.5) return '治療開始時';
+  if (m < 11.5) return `治療開始${Math.round(m)}か月`;
+  const y = Math.floor((m + 0.5) / 12), mm = Math.round(m - y * 12);
+  return `治療開始${y}年${mm > 0 ? mm + 'か月' : ''}`;
+}
+function setName(c){ const P = cs(c); return P === c ? '初診時' : setLabel(c, P); }
+function setBar(c){
+  const sets = sortedSets(c), cur = UI.setId && sets.some(x => x.id === UI.setId) ? UI.setId : 'base';
+  const canAdd = isDen() && c.status !== 'draft';
+  return `<div class="setBar">${[{id:'base', l:'初診時', d:c.submittedAt ? new Date(c.submittedAt).toISOString().slice(0, 10) : ''}].concat(sets.map(x => ({id:x.id, l:setLabel(c, x), d:x.date}))).map(x => `<button class="${cur === x.id ? 'on' : ''}" onclick="UI.setId='${x.id}';renderMain()">${esc(x.l)}${x.d ? `<small>${esc(x.d.replace(/-/g, '/'))}</small>` : ''}</button>`).join('')}
+    ${canAdd ? `<button class="add" onclick="setForm()">＋ 資料を追加</button>` : ''}</div>`;
+}
+function tabData(c){
+  if (UI.setId && UI.setId !== 'base' && !(c.sets || []).some(x => x.id === UI.setId)) UI.setId = 'base';
+  const P = cs(c);
+  if (P === c) return setBar(c) + tabDataBase(c);
+  const edit = isDen();
+  return setBar(c) + `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><div><b style="font-size:16px">${esc(setLabel(c, P))}</b> <span class="muted">${esc((P.date || '').replace(/-/g, '/'))}</span></div>
+      <div class="row">${edit ? `<button class="mini" onclick="setForm('${P.id}')">日付・名前を直す</button><button class="mini danger" onclick="delSet('${P.id}')">削除</button><button class="mini primary" onclick="notifySet('${P.id}')">監修医に知らせる</button>` : `<button class="mini" onclick="dlAll()">↓ まとめてダウンロード</button>`}</div></div>
+      ${edit ? `<label>メモ</label><textarea oninput="cs().note=this.value;curCase().updated=now();save()" placeholder="例：動的治療終了。保定装置を装着しました。">${esc(P.note || '')}</textarea>` : P.note ? `<div style="white-space:pre-wrap;margin-top:6px">${rich(P.note)}</div>` : ''}</div>
+    <div class="card"><h3>写真・レントゲン</h3>${edit ? `<div class="muted" style="margin-bottom:6px">この時点の写真を入れてください（枠を押す・ドラッグ・<button class="mini" onclick="pickBulk()">まとめて追加…</button>）。全部そろっていなくても大丈夫です。</div>` : ''}
+      ${PHOTO_GROUPS.map(g => `<div class="grpT">${g.t}</div><div class="slots g3">${g.items.map(([k, n]) => slotHtml(c, k, n, 0, edit, false)).join('')}</div>`).join('')}</div>`
+    + extrasCard(c, edit) + scansCard(c, edit);
+}
+function setForm(id){
+  const c = curCase(), st = id ? c.sets.find(x => x.id === id) : {date:new Date().toISOString().slice(0, 10), kind:'auto'};
+  const kinds = [['auto', c.treatStartDate ? '治療開始からの期間（自動）' : '治療中（日付）'], ['end', '動的治療終了時'], ['retain', '保定中（終了からの期間）'], ['custom', '自由に名前を付ける']];
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">${id ? '資料の日付・名前を直す' : '資料を追加する'}</h3>
+    <div class="muted">半年ごと・動的治療終了時などの<b>規格写真一式</b>（顔貌・口腔内・レントゲン・3Dデータ）を、時点ごとに分けて送ります。来院ごとの短い報告は「経過」タブへ。</div>
+    <label>撮影日</label><input type="date" id="stDate" value="${esc(st.date || '')}" oninput="stPrev()">
+    <label>名前</label>${kinds.map(([k, n]) => `<label class="chk"><input type="radio" name="stKind" value="${k}" ${st.kind === k ? 'checked' : ''} onchange="stPrev()"> ${n}</label>`).join('')}
+    <input id="stLabel" placeholder="例：TAD埋入後、拡大終了時" value="${esc(st.kind === 'custom' ? st.label || '' : '')}" oninput="stPrev()" style="margin-top:4px">
+    <div class="palPrev" id="stPrev"></div>
+    ${c.treatStartDate ? '' : '<div class="muted" style="font-size:12px;margin-top:4px">「▶ 治療開始」を押しておくと、「治療開始6か月」のように自動で名前が付きます。</div>'}
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="closeModal()">やめる</button><button class="primary" onclick="saveSet(${id ? `'${id}'` : ''})">${id ? '直す' : '追加する'}</button></div>`;
+  openModal(); stPrev();
+}
+function stVals(){ return {date:$('#stDate').value, kind:(document.querySelector('input[name=stKind]:checked') || {}).value || 'auto', label:$('#stLabel').value.trim()}; }
+function stPrev(){ const v = stVals(); $('#stLabel').style.display = v.kind === 'custom' ? '' : 'none'; $('#stPrev').innerHTML = `タブの名前：<b style="margin-left:6px">${esc(setLabel(curCase(), v))}</b>`; }
+function saveSet(id){
+  const c = curCase(), v = stVals(); if (!v.date) return alert('撮影日を入れてください'); if (v.kind === 'custom' && !v.label) return alert('名前を入れてください');
+  c.sets = c.sets || [];
+  if (id) Object.assign(c.sets.find(x => x.id === id), v);
+  else { const st = Object.assign({id:uid(), photos:{}, extras:[], scans:[], note:''}, v); c.sets.push(st); UI.setId = st.id; }
+  c.updated = now(); closeModal(); save(true); renderMain();
+}
+function delSet(id){ const c = curCase(), st = c.sets.find(x => x.id === id); if (!confirm(`「${setLabel(c, st)}」の資料を削除しますか？（写真や3Dデータも消えます）`)) return; c.sets = c.sets.filter(x => x.id !== id); UI.setId = 'base'; c.updated = now(); save(true); renderMain(); }
+function notifySet(id){
+  const c = curCase(), st = c.sets.find(x => x.id === id), n = Object.keys(st.photos || {}).length + (st.extras || []).length, ns = (st.scans || []).length;
+  (S.msgs[c.id] = S.msgs[c.id] || []).push({id:uid(), role:'den', name:myName(), text:`「${setLabel(c, st)}」（${st.date.replace(/-/g, '/')}）の資料を追加しました。\n写真 ${n}枚${ns ? `・3Dデータ ${ns}件` : ''}`, ts:now()});
+  c.updated = now(); save(true); renderChat(); renderList(); alert('監修医に知らせました（チャットに送りました）');
+}
+function tabDataBase(c){
+  const pre = ['draft', 'needmore'].includes(c.status), editing = isDen() && !pre && UI.editBase === c.id;
+  const edit = isDen() && (pre || editing), miss = missing(c), tot = reqTotal(), req = c.requests || [];
+  let h = '';
+  if (!pre && isDen()) h += editing
+    ? `<div class="card submitBar editBar"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>✎ 提出した内容を編集中</b><span class="row"><button onclick="cancelEditBase()">やめる（元に戻す）</button><button class="primary" onclick="finishEditBase()">編集を保存</button></span></div>
+        <div class="muted" style="font-size:12px;margin-top:4px">保存すると、監修医の画面に「編集済み」と日時が出て、チャットにも何を直したかが届きます。</div></div>`
+    : `<div class="row" style="justify-content:flex-end;margin-bottom:8px">${edRecent(c) ? editedTag(c) : ''}<button onclick="startEditBase()">✎ 提出した内容を編集</button></div>`;
+  else if (edRecent(c)) h += `<div class="row" style="justify-content:flex-end;margin-bottom:8px">${editedTag(c)}</div>`;
+  if (isDen() && c.status === 'needmore') h += `<div class="alert warn"><b>監修医から追加資料の依頼があります。</b><br>${req.map(k => esc(PHOTO_NAME[k] || k)).join('、')}${c.reqNote ? `<br>${esc(c.reqNote)}` : ''}<br>黄色の枠の資料を入れて「再提出」を押してください。</div>`;
+  if (seeAll() && c.status !== 'draft' && miss.length) h += `<div class="alert warn"><b>⚠ 足りない資料があるまま提出されています（${miss.length}件）</b><br>${miss.map(esc).join('、')}${c.missingReason ? `<br>理由：${esc(c.missingReason)}` : ''}</div>`;
+  if (isDen() && !['draft', 'needmore'].includes(c.status) && miss.length) h += `<div class="alert warn">足りない資料があるまま提出しています：${miss.map(esc).join('、')}</div>`;
+  if (isSup() && c.status === 'needmore') h += `<div class="alert warn">追加資料を依頼中です：${req.map(k => esc(PHOTO_NAME[k] || k)).join('、')}</div>`;
+  if (edit && pre){
+    h += `<div class="card submitBar"><div class="row" style="justify-content:space-between"><b>提出に必要な項目</b><span class="${miss.length ? '' : 'muted'}">${tot - miss.length} / ${tot}</span></div>
+      <div class="prog"><div style="width:${(tot - miss.length) / tot * 100}%"></div></div>
+      ${miss.length ? `<div class="missList">⚠ 足りないもの：${miss.map(esc).join('、')}<br><span class="muted">やむを得ない場合は、足りないまま提出することもできます。</span></div>` : '<div style="color:var(--ok);font-size:13px">すべてそろいました。提出できます。</div>'}
+      <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="danger" onclick="delCase()">この症例を削除</button><button class="primary ${miss.length ? 'warnBtn' : ''}" onclick="submitCase()">${c.status === 'needmore' ? '再提出する' : '監修医に提出する'}</button></div></div>`;
+  }
+  h += `<div class="card"><h3>基本情報</h3>${edit ? `<div class="grid2">${TEXT_FIELDS.slice(0, 4).map(f => fieldHtml(c, f)).join('')}</div>${TEXT_FIELDS.slice(4).map(f => fieldHtml(c, f, true)).join('')}`
+    : `<div class="kv">${TEXT_FIELDS.map(([k, n]) => `<div>${esc(n)}</div><div style="white-space:pre-wrap">${esc(c.info[k] || '—')}</div>`).join('')}</div>`}</div>`;
+  h += `<div class="card"><h3>写真・レントゲン</h3>${edit ? `<div class="muted" style="margin-bottom:6px">枠を押すか、画像をドラッグして入れてください。iPhoneでも一眼レフの写真でも大丈夫です（自動で縮小し、位置情報などは消えます）。
+      <button class="mini" onclick="pickBulk()">まとめて追加…</button></div>` : ''}
+    ${PHOTO_GROUPS.map(g => `<div class="grpT">${g.t}</div><div class="slots g3">${g.items.map(([k, n, r]) => slotHtml(c, k, n, r, edit, req.includes(k))).join('')}</div>`).join('')}</div>`;
+  h += extrasCard(c, edit) + scansCard(c, edit);
+  return h;
+}
+function fieldHtml(c, [k, n, r], wide){
+  const v = esc(c.info[k] || ''), lab = `<label>${esc(n)}${r ? ' <span style="color:var(--bad)">*</span>' : ''}</label>`;
+  if (k === 'sex') return `<div>${lab}<select onchange="setInfo('${k}',this.value)"><option value=""></option>${['男性', '女性'].map(o => `<option ${c.info[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`;
+  if (wide) return `<div>${lab}<textarea oninput="setInfo('${k}',this.value)">${v}</textarea></div>`;
+  return `<div>${lab}<input value="${v}" ${k === 'age' ? 'inputmode="numeric"' : ''} oninput="setInfo('${k}',this.value)"></div>`;
+}
+function slotHtml(c, k, n, r, edit, hl){
+  const im = cs(c).photos[k], cls = `slot ${im ? 'has' : ''} ${r ? 'req' : ''} ${hl ? 'reqd' : ''}`;
+  const evs = edit ? `onclick="pickPhoto('${k}')" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="dropPhoto(event,'${k}')"` : (im ? `onclick="lightbox(cs().photos['${k}'])"` : '');
+  return `<div class="${cls}" data-cap="${esc(PHOTO_NAME[k] || n)}" ${evs}>${im ? `<img src="${im}" alt=""><div class="cap">${esc(n)}</div>${edit ? `<button class="x" title="外す" onclick="event.stopPropagation();rmPhoto('${k}')">×</button>` : isSup() ? `<button class="x dl" title="この画像をダウンロード" onclick="event.stopPropagation();dlPhoto('${k}')">↓</button>` : ''}` : edit ? `<div>${esc(n)}<br><span style="font-size:20px">＋</span><br><span class="gLink">撮り方を見る</span></div>` : `<div>${esc(n)}<br><span style="font-size:11px">未提出</span></div>`}</div>`;
+}
+function setInfo(k, v){ const c = curCase(); c.info[k] = v; c.updated = now(); save(); updateProgress(); }
+function updateProgress(){ // 入力中はカードの進捗だけ更新（フォーカスを外さない）
+  const c = curCase(), miss = missing(c), tot = reqTotal(), card = $('#tabBody .card.submitBar');
+  if (!card || !card.querySelector('.prog')) return;
+  card.querySelector('.prog div').style.width = (tot - miss.length) / tot * 100 + '%';
+  card.querySelector('.row span').textContent = `${tot - miss.length} / ${tot}`;
+  const ml = card.querySelector('.missList') || card.querySelector('div[style*="--ok"]');
+  if (ml) ml.outerHTML = miss.length ? `<div class="missList">⚠ 足りないもの：${miss.map(esc).join('、')}<br><span class="muted">やむを得ない場合は、足りないまま提出することもできます。</span></div>` : '<div style="color:var(--ok);font-size:13px">すべてそろいました。提出できます。</div>';
+  card.querySelector('button.primary').classList.toggle('warnBtn', !!miss.length); renderList();
+}
+/* 画像の取り込み：縮小して再エンコード（撮影情報・位置情報は消える） */
+async function toJpeg(file, max = 1600){
+  const bmp = await createImageBitmap(file, {imageOrientation:'from-image'});
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', .85);
+}
+function pickFiles(multi, cam){ return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = !!multi; if (cam) i.setAttribute('capture', 'environment'); i.onchange = () => res([...i.files]); i.click(); }); }
+async function setPhoto(k, f){ try { const c = curCase(); cs(c).photos[k] = await toJpeg(f); c.updated = now(); await save(true); renderMain(); renderList(); } catch(e){ alert('この画像は読み込めませんでした（JPEG・PNGなどにしてください）'); } }
+async function pickPhoto(k){ showGuide(k); }
+const GUIDE = {
+  fF:['正面を向いて、顎を引きすぎない', '目と耳を結ぶ線（フランクフルト平面）を床と平行に', '耳まで入るように・無地の背景で'],
+  fS:['真横（右側）から', '目と耳を結ぶ線を床と平行に', '口は軽く閉じた状態で'],
+  fSm:['正面から、自然な笑顔で', '上の前歯が見える状態', '頭が傾かないように'],
+  iF:['口角鉤で左右均等に広げる', 'かみ合わせた状態で、正中が写真の中央に', '咬合平面を水平に・上下の歯ぐきまで入れる'],
+  iR:['右の口角鉤を強めに引く', '第一大臼歯まで写るように、真横から', 'かみ合わせた状態で'],
+  iL:['左の口角鉤を強めに引く', '第一大臼歯まで写るように、真横から', 'かみ合わせた状態で'],
+  iU:['咬合面ミラーを使い、口を大きく開ける', '歯列全体（最後臼歯まで）が入るように', 'ミラーを温めて曇りを防ぐ'],
+  iLo:['咬合面ミラーを使い、舌を後ろに下げてもらう', '歯列全体（最後臼歯まで）が入るように', 'ミラーの反転は気にしなくてOK'],
+  pano:['画像ファイルかスクリーンショットでOK', '歯と顎全体が入っていること'],
+  ceph:['画像ファイルかスクリーンショットでOK', 'イヤーロッドを入れた側面セファロ', '計測値の表があれば「その他の写真」へ'],
+  cephPA:['画像ファイルかスクリーンショットでOK', '正面セファロ（任意）'],
+};
+function guideSvg(k){
+  const io = k.startsWith('i'), face = k.startsWith('f'), x = ['pano', 'ceph', 'cephPA'].includes(k);
+  let g = '';
+  if (face) g = k === 'fS' ? '<path d="M110 40c40 0 62 28 62 66 0 12 8 18 8 26s-10 8-10 14 6 10 0 18-14 6-16 18c-2 10-16 14-40 14" fill="none" stroke="#64748b" stroke-width="4"/><line x1="60" y1="96" x2="200" y2="96" stroke="#ef4444" stroke-dasharray="6 5" stroke-width="2"/>'
+    : '<ellipse cx="130" cy="100" rx="52" ry="68" fill="none" stroke="#64748b" stroke-width="4"/><line x1="130" y1="20" x2="130" y2="180" stroke="#ef4444" stroke-dasharray="6 5" stroke-width="2"/>' + (k === 'fSm' ? '<path d="M105 128q25 22 50 0" fill="none" stroke="#64748b" stroke-width="4"/>' : '');
+  else if (k === 'iU' || k === 'iLo') g = '<path d="M60 160 Q60 40 130 36 Q200 40 200 160" fill="none" stroke="#64748b" stroke-width="18" stroke-linecap="round" stroke-dasharray="14 6"/>';
+  else if (io) g = `<rect x="30" y="70" width="200" height="60" rx="12" fill="#fde2e2"/>${[...Array(7)].map((_, i) => `<rect x="${44 + i * 26}" y="76" width="20" height="48" rx="6" fill="#fff" stroke="#64748b" stroke-width="2"/>`).join('')}<line x1="20" y1="100" x2="240" y2="100" stroke="#ef4444" stroke-dasharray="6 5" stroke-width="2"/>${k === 'iF' ? '<line x1="130" y1="50" x2="130" y2="150" stroke="#3b82f6" stroke-dasharray="6 5" stroke-width="2"/>' : ''}`;
+  else if (x) g = '<rect x="30" y="40" width="200" height="120" rx="10" fill="#1f2937"/><path d="M60 110 Q130 160 200 110" fill="none" stroke="#9ca3af" stroke-width="10"/>';
+  return `<svg viewBox="0 0 260 200" class="gSvg">${g}</svg>`;
+}
+function showGuide(k){
+  const tips = GUIDE[k] || [], isPhone = matchMedia('(hover:none)').matches, isX = ['pano', 'ceph', 'cephPA'].includes(k);
+  if (S.noGuide && S.noGuide[ROLE]) return pickPhotoReal(k, isPhone && !isX);
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">${esc(PHOTO_NAME[k] || '')}の撮り方</h3>
+    <div class="gWrap">${guideSvg(k)}<ul class="gTips">${tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button onclick="closeModal()">やめる</button>
+      ${isPhone && !isX ? `<button onclick="closeModal();pickPhotoReal('${k}',false)">写真を選ぶ</button><button class="primary" onclick="closeModal();pickPhotoReal('${k}',true)">📷 カメラで撮る</button>` : `<button class="primary" onclick="closeModal();pickPhotoReal('${k}',false)">ファイルを選ぶ</button>`}</div>
+    <label class="chk" style="font-size:12px;margin-top:8px"><input type="checkbox" onchange="S.noGuide=S.noGuide||{};S.noGuide[ROLE]=this.checked;save()"> 次から撮り方を出さない</label>`;
+  openModal();
+}
+async function pickPhotoReal(k, cam){ const fs = await pickFiles(false, cam); if (fs[0]) setPhoto(k, fs[0]); }
+
+function dropPhoto(e, k){ e.preventDefault(); e.currentTarget.classList.remove('drag'); const fs = [...e.dataTransfer.files].filter(f => f.type.startsWith('image/')); if (fs.length > 1) return bulkAdd(fs); if (fs[0]) setPhoto(k, fs[0]); }
+function rmPhoto(k){ const c = curCase(); delete cs(c).photos[k]; c.updated = now(); save(); renderMain(); renderList(); }
+async function pickBulk(){ const fs = await pickFiles(true); if (fs.length) bulkAdd(fs); }
+async function bulkAdd(fs){
+  const c = curCase(), P = cs(c), empty = PHOTO_GROUPS.flatMap(g => g.items.map(i => i[0])).filter(k => !P.photos[k]);
+  fs.sort((a, b) => a.name.localeCompare(b.name, 'ja', {numeric:true}));
+  for (let i = 0; i < fs.length && i < empty.length; i++){ try { P.photos[empty[i]] = await toJpeg(fs[i]); } catch(e){} }
+  c.updated = now(); await save(true); renderMain(); renderList();
+  if (fs.length) alert('空いている枠に、ファイル名の順で入れました。違う枠に入ったものは、正しい枠にドラッグし直してください。');
+}
+document.addEventListener('dragover', e => { if (e.target.closest && !e.target.closest('.slot, .cin, #chatPane')) e.preventDefault(); });
+document.addEventListener('drop', e => { if (e.defaultPrevented) return; const c = curCase(); if (!c || !isDen() || (cs(c) === c && !['draft', 'needmore'].includes(c.status) && UI.editBase !== c.id) || UI.tab !== 'data' || (e.target.closest && e.target.closest('#chatPane'))) return; e.preventDefault(); const all = [...e.dataTransfer.files], sc = all.filter(isScanFile), fs = all.filter(f => f.type.startsWith('image/')); if (sc.length) addScans(sc); if (fs.length && !(e.target.closest && e.target.closest('#exCard'))) bulkAdd(fs); else if (fs.length) addExtras(fs); });
+
+function newCase(){
+  const c = {id:uid(), dentist:myDen(), status:'draft', info:{}, photos:{}, dx:{}, reports:[], requests:[], created:now(), updated:now()};
+  S.cases.push(c); S.msgs[c.id] = []; save(true); openCase(c.id);
+}
+function delCase(){ if (!confirm('この症例を削除しますか？')) return; S.deleted = [...(S.deleted || []), UI.caseId]; S.cases = S.cases.filter(x => x.id !== UI.caseId); delete S.msgs[UI.caseId]; UI.caseId = null; save(true); render(); }
+function submitCase(force){
+  const c = curCase(), miss = missing(c);
+  if (miss.length && !force){
+    $('#modalIn').innerHTML = `<h3 style="margin-top:0;color:#b45309">⚠ 足りないものがあります</h3>
+      <div>次の項目がまだ入っていません。本当にこのまま提出しますか？</div>
+      <ul class="missUl">${miss.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
+      <label>足りない理由・補足（監修医に伝わります）</label><textarea id="missReason" placeholder="例：セファロは撮影できる設備がないため、パノラマのみです。">${esc(c.missingReason || '')}</textarea>
+      <div class="row" style="justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button onclick="closeModal()">戻って入れる</button><button class="primary warnBtn" onclick="c_missOk()">足りないまま提出する</button></div>`;
+    window.c_missOk = () => { c.missingReason = $('#missReason').value.trim(); closeModal(); submitCase(true); };
+    return openModal();
+  }
+  c.missingAtSubmit = miss; if (!miss.length) c.missingReason = '';
+  const re = c.status === 'needmore';
+  if (!re) c.submittedAt = now();
+  c.requests = []; c.reqNote = '';
+  autoPhase(c, re ? '診断待ち' : '相談待ち');
+  setStatus(c, re ? 'reviewing' : 'submitted', (re ? `${myName()}が追加資料を再提出しました` : `${myName()}が症例を提出しました`) + (miss.length ? `（不足 ${miss.length}件）` : ''));
+  if (miss.length) (S.msgs[c.id] = S.msgs[c.id] || []).push({id:uid(), role:'den', name:myName(), text:`足りない資料があるまま提出しました。\n不足：${miss.join('、')}${c.missingReason ? '\n理由：' + c.missingReason : ''}`, ts:now() + 1});
+  save(true); render();
+}
+/* 治療開始：日付を記録すると、そこからの月数が自動で出る。間違えたら取り消せる */
+function treatMonths(c, to){ return c.treatStartDate ? monthsFrom(c.treatStartDate, to || new Date().toISOString().slice(0, 10)) : null; }
+function treatChip(c){
+  if (!c.treatStartDate) return '';
+  const m = treatMonths(c);
+  return `<span class="tchip" title="治療開始 ${esc(c.treatStartDate.replace(/-/g, '/'))}">治療開始から <b>${m < 1 ? (Math.round(m * 30.44) ? Math.round(m * 30.44) + '日' : '今日') : m.toFixed(1) + 'か月'}</b><small>（${esc(c.treatStartDate.replace(/-/g, '/'))}〜）</small>
+</span>`;
+}
+function startTreat(edit){
+  const c = curCase(), today = new Date().toISOString().slice(0, 10);
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">${edit ? '治療開始日を直す' : '治療を開始する'}</h3>
+    <div class="muted">装置を付けた日（動的治療を始めた日）を選んでください。ここから何か月たったかが自動で表示されます。</div>
+    <label>治療開始日</label><input type="date" id="tsDate" value="${esc(c.treatStartDate || today)}" max="${today}">
+    <div class="row" style="justify-content:space-between;margin-top:12px">${edit ? `<button class="danger" onclick="undoTreat()">治療開始を取り消す</button>` : '<span></span>'}<span class="row"><button onclick="closeModal()">やめる</button><button class="primary" onclick="doStartTreat(${edit ? 1 : 0})">${edit ? '直す' : '治療開始'}</button></span></div>`;
+  openModal();
+}
+function doStartTreat(edit){
+  const c = curCase(), d = $('#tsDate').value; if (!d) return;
+  c.prevPhase = edit ? c.prevPhase : c.phase; c.treatStartDate = d;
+  if (!edit) autoPhase(c, 'Leveling中');
+  setStatus(c, 'treating', edit ? `${myName()}が治療開始日を ${d.replace(/-/g, '/')} に直しました` : `${myName()}が治療を開始しました（${d.replace(/-/g, '/')}）`);
+  closeModal(); save(true); render();
+}
+function undoTreat(){
+  const c = curCase();
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">治療開始を取り消しますか？</h3>
+    <div>治療開始日（${esc(c.treatStartDate.replace(/-/g, '/'))}）を消して、「治療開始待ち」に戻します。送った経過報告やコメントは消えません。</div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="closeModal()">やめる</button><button class="primary danger" style="background:#dc2626;border-color:#dc2626;color:#fff" onclick="doUndoTreat()">取り消す</button></div>`;
+  openModal();
+}
+function doUndoTreat(){
+  const c = curCase(); c.treatStartDate = ''; c.phase = c.prevPhase && PHASES.indexOf(c.prevPhase) < 3 ? c.prevPhase : '治療開始待ち';
+  setStatus(c, 'shared', `${myName()}が治療開始を取り消しました`); closeModal(); save(true); render();
+}
+
+/* --- その他の写真 --- */
+function extrasCard(c, edit){
+  const ex = cs(c).extras || [];
+  if (!edit && !ex.length) return '';
+  return `<div class="card" id="exCard"><h3>その他の写真</h3>${edit ? '<div class="muted" style="margin-bottom:6px">決まった枠以外の写真（追加の口腔内写真、デンタル、模型、CTの画像など）を入れられます。説明も書けます。</div>' : ''}
+    <div class="slots">${ex.map((x, i) => `<div><div class="slot has" onclick="lightbox(cs().extras[${i}].src)"><img src="${x.src}" alt="">${edit ? `<button class="x" onclick="event.stopPropagation();rmExtra(${i})">×</button>` : isSup() ? `<button class="x dl" title="ダウンロード" onclick="event.stopPropagation();dlExtra(${i})">↓</button>` : ''}</div>
+      ${edit ? `<input class="exCap" placeholder="説明（例：右側デンタル）" value="${esc(x.cap || '')}" oninput="cs().extras[${i}].cap=this.value;curCase().updated=now();save()">` : `<div class="exCapV">${esc(x.cap || '')}</div>`}</div>`).join('')}
+    ${edit ? `<div class="slot" onclick="pickExtras()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="event.preventDefault();event.stopPropagation();this.classList.remove('drag');addExtras([...event.dataTransfer.files].filter(f=>f.type.startsWith('image/')))"><div>追加<br><span style="font-size:20px">＋</span></div></div>` : ''}</div></div>`;
+}
+async function pickExtras(){ const fs = await pickFiles(true); if (fs.length) addExtras(fs); }
+async function addExtras(fs){ const c = curCase(), P = cs(c); P.extras = P.extras || []; for (const f of fs){ try { P.extras.push({id:uid(), src:await toJpeg(f), cap:''}); } catch(e){} } c.updated = now(); await save(true); renderMain(); }
+function rmExtra(i){ const c = curCase(); cs(c).extras.splice(i, 1); c.updated = now(); save(); renderMain(); }
+
+/* --- 口腔内スキャン（3Dデータ） --- */
+const SCAN_JAWS = ['上顎', '下顎', '咬合（バイト）', 'その他'];
+const isScanFile = f => /\.(stl|ply|obj)$/i.test(f.name);
+const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB';
+function scansCard(c, edit){ return '';
+}
+function scansCardOld(c, edit){
+  const sc = cs(c).scans || [];
+  if (!edit && !sc.length) return '';
+  return `<div class="card" id="scCard" ${edit ? `ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="event.preventDefault();event.stopPropagation();this.classList.remove('drag');addScans([...event.dataTransfer.files].filter(isScanFile))"` : ''}><h3>口腔内スキャン（3Dデータ）</h3>
+    ${edit ? '<div class="muted" style="margin-bottom:6px">口腔内スキャナーから書き出した STL・PLY・OBJ を送れます（任意・複数可・この欄にドラッグも可）。</div>' : ''}
+    ${sc.length ? `<table class="scTab">${sc.map((x, i) => `<tr><td>🦷</td><td>${edit ? `<select onchange="cs().scans[${i}].jaw=this.value;curCase().updated=now();save()">${SCAN_JAWS.map(j => `<option ${j === x.jaw ? 'selected' : ''}>${j}</option>`).join('')}</select>` : `<b>${esc(x.jaw)}</b>`}</td>
+      <td>${esc(x.name)}<div class="muted" style="font-size:11.5px">${fmtSize(x.size)}</div></td><td style="text-align:right">${edit ? `<button class="mini danger" onclick="rmScan(${i})">削除</button>` : `<button class="mini" onclick="dlScan(${i})">↓ ダウンロード</button>`}</td></tr>`).join('')}</table>` : '<div class="muted">まだありません。</div>'}
+    ${edit ? `<div class="row" style="margin-top:8px"><button onclick="pickScans()">＋ 3Dデータを追加…</button></div>` : `<div class="muted" style="font-size:12px;margin-top:6px">ダウンロードしたデータは、Ortho Notesの「口腔内スキャン」に入れると3Dで見たり計測したりできます。</div>`}</div>`;
+}
+function pickScans(){ const i = document.createElement('input'); i.type = 'file'; i.accept = '.stl,.ply,.obj'; i.multiple = true; i.onchange = () => addScans([...i.files]); i.click(); }
+async function addScans(fs){
+  fs = fs.filter(isScanFile); if (!fs.length) return alert('STL・PLY・OBJ のファイルを選んでください');
+  const c = curCase(), P = cs(c); P.scans = P.scans || [];
+  for (const f of fs){ if (f.size > 200 * 1048576){ alert(f.name + ' は大きすぎます（200MBまで）'); continue; }
+    const n = f.name.toLowerCase(), jaw = /upper|max|上/.test(n) ? '上顎' : /lower|mand|下/.test(n) ? '下顎' : /bite|occl|咬/.test(n) ? '咬合（バイト）' : 'その他';
+    P.scans.push({id:uid(), name:f.name, size:f.size, jaw, blob:new Blob([await f.arrayBuffer()], {type:'application/octet-stream'})}); }
+  c.updated = now(); await save(true); renderMain();
+}
+function rmScan(i){ const c = curCase(); cs(c).scans.splice(i, 1); c.updated = now(); save(); renderMain(); }
+
+/* --- 添付（ポリゴン分析・資料） --- */
+function attList(att, edit){
+  if (!att.length) return edit ? '<div class="muted" style="margin-top:6px">まだありません。</div>' : '';
+  return `<div class="attList">${att.map((a, i) => `<div class="att1">${a.kind === 'img' ? `<img src="${a.src}" onclick="lightbox(this.src)">` : `<div class="pdfIco" onclick="openAtt(${edit ? 1 : 0},${i})">PDF</div>`}
+    <div class="attMeta">${edit ? `<input value="${esc(a.title || '')}" placeholder="タイトル" oninput="curCase().dx.att[${i}].title=this.value;curCase().updated=now();save()">` : `<b>${esc(a.title || '')}</b>`}<div class="muted" style="font-size:11.5px">${esc(a.name || '')}</div>
+      <div class="row" style="gap:4px;margin-top:4px">${a.kind === 'pdf' ? `<button class="mini" onclick="openAtt(${edit ? 1 : 0},${i})">開く</button>` : ''}<button class="mini" onclick="dlAtt(${edit ? 1 : 0},${i})">↓ ダウンロード</button>${edit ? `<button class="mini danger" onclick="curCase().dx.att.splice(${i},1);curCase().updated=now();save();renderMain()">削除</button>` : ''}</div></div></div>`).join('')}</div>`;
+}
+function attOf(edit, i){ const d = curCase().dx; return (edit ? d.att : (d.shared || d).att)[i]; }
+function addAtt(title){
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,.pdf'; inp.multiple = true;
+  inp.onchange = async () => { const c = curCase(); c.dx = c.dx || {}; c.dx.att = c.dx.att || [];
+    for (const f of inp.files){ if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') c.dx.att.push({id:uid(), kind:'pdf', title:title || f.name.replace(/\.pdf$/i, ''), name:f.name, blob:new Blob([await f.arrayBuffer()], {type:'application/pdf'})});
+      else { try { c.dx.att.push({id:uid(), kind:'img', title:title || f.name.replace(/\.\w+$/, ''), name:f.name, src:await toJpeg(f, 2000)}); } catch(e){ alert(f.name + ' は読み込めませんでした'); } } }
+    if (c.status === 'submitted'){ c.status = 'reviewing'; autoPhase(c, '診断待ち'); }
+    c.updated = now(); await save(true); renderMain(); renderList(); };
+  inp.click();
+}
+async function openAtt(edit, i){ const a = attOf(edit, i); if (a.kind === 'pdf'){ const w = window.open('', '_blank'); const u = URL.createObjectURL(await anyBlob(a.blob)); if (w) w.location = u; else window.open(u, '_blank'); } else lightbox(a.src); }
+async function dlAtt(edit, i){ const a = attOf(edit, i); a.kind === 'pdf' ? dlBlob(await anyBlob(a.blob), a.name || 'document.pdf') : dlBlob(await anyBlob(a.src), (a.title || 'image') + '.jpg'); }
+
+/* --- ダウンロード（個別・ZIPでまとめて） --- */
+function dataToBlob(src){ const [h, b] = src.split(','), bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], {type:(h.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream'}); }
+function dlBlob(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+const safeName = s => String(s || '').replace(/[\\/:*?"<>|\s]+/g, '_');
+const caseTag = c => safeName(pname(c) + (c.info.pid && c.info.name ? '_' + c.info.pid : ''));
+async function dlPhoto(k){ const c = curCase(); dlBlob(await anyBlob(cs(c).photos[k]), `${caseTag(c)}_${safeName(setName(c))}_${safeName(PHOTO_NAME[k])}.jpg`); }
+async function dlExtra(i){ const c = curCase(), x = cs(c).extras[i]; dlBlob(await anyBlob(x.src), `${caseTag(c)}_その他${i + 1}${x.cap ? '_' + safeName(x.cap) : ''}.jpg`); }
+function dlScan(i){ const c = curCase(), x = cs(c).scans[i]; dlBlob(x.blob, `${caseTag(c)}_${safeName(x.jaw)}_${x.name}`); }
+// 無圧縮ZIP（外部ライブラリなし）
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u){ let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(files){   // files: [{name, data:Uint8Array}]
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)), dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate());
+  for (const f of files){
+    const nm = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true); lh.setUint16(10, dt, true); lh.setUint16(12, dd, true); lh.setUint32(14, crc, true); lh.setUint32(18, sz, true); lh.setUint32(22, sz, true); lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), nm, f.data);
+    const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true); ch.setUint16(12, dt, true); ch.setUint16(14, dd, true); ch.setUint32(16, crc, true); ch.setUint32(20, sz, true); ch.setUint32(24, sz, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+    cen.push(new Uint8Array(ch.buffer), nm); off += 30 + nm.length + sz;
+  }
+  const cenSize = cen.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cenSize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(end.buffer)], {type:'application/zip'});
+}
+async function dlAll(){
+  const c = curCase(), tag = caseTag(c), u8 = async b => new Uint8Array(await b.arrayBuffer()), files = [];
+  const info = [`患者氏名：${c.info.name || ''}`, `担当：${denName(c.dentist)}`, `提出日：${c.submittedAt ? fmtD(c.submittedAt) : ''}`, ...TEXT_FIELDS.slice(1).map(([k, n]) => `${n}：${c.info[k] || ''}`), ...(missing(c).length ? [`不足：${missing(c).join('、')}`, `不足の理由：${c.missingReason || ''}`] : [])].join('\r\n');
+  files.push({name:`${tag}/基本情報.txt`, data:new TextEncoder().encode('\ufeff' + info)});
+  for (const P of [c, ...sortedSets(c)]){
+    const dir = `${tag}/${safeName((P === c ? '01_初診時' : P.date + '_' + setLabel(c, P)))}`;
+    for (const g of PHOTO_GROUPS) for (const [k] of g.items) if ((P.photos || {})[k]) files.push({name:`${dir}/${safeName(g.t)}/${tag}_${safeName(PHOTO_NAME[k])}.jpg`, data:await u8(await anyBlob(P.photos[k]))});
+    for (const [i, x] of (P.extras || []).entries()) files.push({name:`${dir}/その他の写真/${tag}_その他${i + 1}${x.cap ? '_' + safeName(x.cap) : ''}.jpg`, data:await u8(await anyBlob(x.src))});
+    for (const x of (P.scans || [])) files.push({name:`${dir}/3Dデータ/${safeName(x.jaw)}_${x.name}`, data:await u8(x.blob)});
+    if (P !== c && P.note) files.push({name:`${dir}/メモ.txt`, data:new TextEncoder().encode('\ufeff' + P.note)});
+  }
+  dlBlob(makeZip(files), `${tag}_提出データ.zip`);
+}
+
+/* --- 提出後の編集（編集済みと日時を残す） --- */
+const edRecent = c => c.editedAt && Date.now() - c.editedAt < 7 * 864e5;
+const baseSnap = c => JSON.stringify({info:c.info, photos:c.photos, extras:(c.extras || []).map(x => [x.id, x.cap, x.src.length]), scans:(c.scans || []).map(x => [x.id, x.jaw, x.name])});
+function editedTag(c){ return `<span class="edTag" title="${esc((c.editLog || []).slice(-5).reverse().map(e => fmtT(e.ts) + ' ' + e.by + '：' + e.what).join('\n'))}">編集済み ${fmtT(c.editedAt)}${c.editedBy ? '（' + esc(c.editedBy) + '）' : ''}</span>`; }
+function startEditBase(){ const c = curCase(); UI.editBase = c.id; UI.editSnap = JSON.parse(JSON.stringify({info:c.info, photos:c.photos, extras:c.extras || [], scans:(c.scans || []).map(x => Object.assign({}, x))})); UI.editSnap.key = baseSnap(c); renderMain(); }
+function cancelEditBase(){ const c = curCase(), sn = UI.editSnap; if (sn){ c.info = sn.info; c.photos = sn.photos; c.extras = sn.extras; c.scans = sn.scans; save(true); } UI.editBase = null; UI.editSnap = null; renderMain(); renderList(); }
+function finishEditBase(){
+  const c = curCase(), sn = UI.editSnap; UI.editBase = null; UI.editSnap = null;
+  if (!sn || baseSnap(c) === sn.key){ renderMain(); return; }
+  const ch = [];
+  TEXT_FIELDS.forEach(([k, n]) => { if ((sn.info[k] || '') !== (c.info[k] || '')) ch.push(n); });
+  PHOTO_GROUPS.forEach(g => g.items.forEach(([k]) => { if ((sn.photos[k] || '') !== (c.photos[k] || '')) ch.push(PHOTO_NAME[k]); }));
+  if (JSON.stringify((sn.extras || []).map(x => [x.id, x.cap])) !== JSON.stringify((c.extras || []).map(x => [x.id, x.cap]))) ch.push('その他の写真');
+  if (JSON.stringify((sn.scans || []).map(x => [x.id, x.jaw])) !== JSON.stringify((c.scans || []).map(x => [x.id, x.jaw]))) ch.push('3Dデータ');
+  const what = ch.join('、') || '内容';
+  c.editedAt = now(); c.editedBy = myName(); (c.editLog = c.editLog || []).push({ts:c.editedAt, by:myName(), what});
+  c.updated = now(); addSys(c, `${myName()}が提出した内容を編集しました（${what}）`);
+  save(true); render();
+}
+
+/* --- 追加資料の依頼（監修医） --- */
+function askMore(){
+  const c = curCase();
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">追加資料を依頼する</h3><div class="muted" style="margin-bottom:6px">チェックした資料が、先生の画面で黄色の枠になります。</div>
+    ${PHOTO_GROUPS.map(g => `<div class="grpT">${g.t}</div>${g.items.map(([k, n]) => `<label class="chk"><input type="checkbox" value="${k}"> ${esc(n)}${c.photos[k] ? ' <span class="muted">（撮り直し）</span>' : ''}</label>`).join('')}`).join('')}
+    <label>先生へのメッセージ</label><textarea id="reqNote" placeholder="">${''}</textarea>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="closeModal()">やめる</button><button class="primary" onclick="sendAsk()">依頼する</button></div>`;
+  openModal();
+}
+function sendAsk(){
+  const c = curCase(), ks = [...document.querySelectorAll('#modalIn input[type=checkbox]:checked')].map(i => i.value), note = $('#reqNote').value.trim();
+  if (!ks.length && !note) return alert('依頼する資料を選ぶか、メッセージを書いてください');
+  c.requests = ks; c.reqNote = note;
+  setStatus(c, 'needmore', '監修医が追加資料を依頼しました');
+  (S.msgs[c.id] = S.msgs[c.id] || []).push({id:uid(), role:'sup', name:SUP_NAME, text:`追加資料のお願い\n${ks.map(k => '・' + PHOTO_NAME[k]).join('\n')}${note ? '\n' + note : ''}`, ts:now()});
+  save(true); closeModal(); render();
+}
+
+/* --- 診断・治療方針 --- */
+const DX_FIELDS = [['name', '診断名', 0], ['problems', '問題点', 1], ['extraction', '抜歯の要否・部位', 0], ['plan1', '治療方針 第1案', 1], ['plan2', '治療方針 第2案', 1], ['appliance', '使用する装置', 0], ['period', '治療期間の目安', 0], ['notes', '先生への指導・注意点', 1]];
+function tabDx(c){
+  const d = c.dx || {};
+  if (isSup()){
+    return `<div class="card"><h3>診断・治療方針</h3><div class="muted" style="margin-bottom:4px">今後、Ortho Notesで作った診断のまとめ・治療方針・説明資料をここに取り込めるようにする予定です（いまは手入力）。</div>
+      ${DX_FIELDS.map(([k, n, ta]) => `<label>${esc(n)}</label>${ta ? `<textarea oninput="setDx('${k}',this.value)">${esc(d[k] || '')}</textarea>` : `<input value="${esc(d[k] || '')}" oninput="setDx('${k}',this.value)">`}`).join('')}
+      <div class="grpT" style="margin-top:16px">ポリゴン分析・資料の添付</div>
+      <div class="muted" style="font-size:12.5px">Ortho Notesのポリゴン図（画像）や説明資料（PDF）などを添付できます。「共有」を押すと先生の画面に出ます。</div>
+      ${attList(d.att || [], true)}
+      <div class="row" style="margin-top:6px;flex-wrap:wrap"><button onclick="addAtt('ポリゴン分析')">＋ ポリゴン分析を添付…</button><button onclick="addAtt('')">＋ その他の資料を添付…</button></div>
+      <div class="row" style="justify-content:space-between;margin-top:12px"><span class="muted">${d.sharedAt ? '最後に共有：' + fmtT(d.sharedAt) : 'まだ先生に共有していません'}</span>
+        <button class="primary" onclick="shareDx()">${d.sharedAt ? '更新して先生に共有' : '先生に共有する'}</button></div></div>`;
+  }
+  if (!d.sharedAt) return `<div class="card"><div class="empty">${c.status === 'draft' ? '提出すると、監修医が診断・治療方針を作成します。' : '監修医が診断・治療方針を作成中です。共有されるとここに表示されます。'}</div></div>`;
+  const sv = d.shared || d;
+  return `<div class="card dxv"><h3>診断・治療方針</h3><div class="muted">監修医より ${fmtT(d.sharedAt)} 共有</div>
+    ${DX_FIELDS.filter(([k]) => (sv[k] || '').trim()).map(([k, n]) => `<h4>${esc(n)}</h4><p>${esc(sv[k])}</p>`).join('')}
+    ${(sv.att || []).length ? `<h4>ポリゴン分析・資料</h4>${attList(sv.att, false)}` : ''}</div>`;
+}
+function setDx(k, v){ const c = curCase(); c.dx = c.dx || {}; c.dx[k] = v; if (c.status === 'submitted'){ c.status = 'reviewing'; autoPhase(c, '診断待ち'); renderList(); } c.updated = now(); save(); }
+function shareDx(){
+  const c = curCase(), d = c.dx; d.shared = Object.fromEntries(DX_FIELDS.map(([k]) => [k, d[k] || ''])); d.shared.att = (d.att || []).slice(); const first = !d.sharedAt; d.sharedAt = now(); autoPhase(c, '治療開始待ち');
+  setStatus(c, c.status === 'treating' ? 'treating' : 'shared', first ? '監修医が診断・治療方針を共有しました' : '監修医が診断・治療方針を更新しました');
+  save(true); render();
+}
+
+/* --- 経過 --- */
+function treatStart(c){ if (c.treatStartDate) return c.treatStartDate; const ds = (c.reports || []).map(r => r.date).sort(); return ds[0] || ''; }
+const monthsFrom = (a, b) => a && b ? Math.max(0, (new Date(b) - new Date(a)) / (30.44 * 864e5)) : null;
+function tabProgress(c){
+  const canAdd = isDen() && ['shared', 'treating'].includes(c.status), reps = c.reports.slice().sort((a, b) => b.date.localeCompare(a.date)), st = treatStart(c);
+  const last = reps[0] || {};
+  const form = canAdd ? `<div class="card"><h3>経過報告を送る</h3>
+      <div class="grid3"><div><label>来院日</label><input type="date" id="rpDate" value="${new Date().toISOString().slice(0, 10)}"></div>
+        <div><label>上顎ワイヤー</label><input id="rpWU" list="wl" value="${esc(last.wireU || '')}"></div><div><label>下顎ワイヤー</label><input id="rpWL" list="wl" value="${esc(last.wireL || '')}"></div></div>
+      <datalist id="wl">${['.012 NiTi', '.014 NiTi', '.016 NiTi', '.016×.022 NiTi', '.017×.025 NiTi', '.016×.022 SS', '.017×.025 SS', '.019×.025 SS', '.017×.025 TMA'].map(w => `<option value="${w}">`).join('')}</datalist>
+      <div class="roleNote">来院ごとの短い報告です（写真は1〜3枚で十分）。半年ごとなどの規格写真一式は「提出データ」の「＋ 資料を追加」へ。</div>
+      <label>処置・経過・相談したいこと <button class="mini palB" title="歯式を入れる" onclick="openPal($('#rpText'))"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button></label><textarea id="rpText" placeholder="例：.016 NiTi に交換。上顎前歯のレベリングが進んできました。"></textarea>
+      <label>写真</label><div class="thumbs" id="rpThumbs"></div><div class="row rpBtns" style="margin-top:8px"><button onclick="rpPick()">写真を追加…</button><span class="muted" style="font-size:12px">口腔内の正面・左右があると比べやすいです</span><span style="flex:1"></span><button class="primary" onclick="rpSend()">送る</button></div></div>` : '';
+  // 正面の写真を並べて比較
+  const firsts = c.reports.slice().sort((a, b) => a.date.localeCompare(b.date)).filter(r => r.photos.length);
+  const strip = firsts.length > 1 ? `<div class="card"><h3>経過写真を並べて見る</h3><div class="pStrip">${(c.photos.iF ? [{date:c.submittedAt ? new Date(c.submittedAt).toISOString().slice(0, 10) : '', lab:'初診', src:c.photos.iF}] : []).concat(firsts.map(r => ({date:r.date, lab:st ? (monthsFrom(st, r.date) < 0.3 ? '装置装着' : monthsFrom(st, r.date).toFixed(1) + 'か月') : '', src:r.photos[0]}))).map(x => `<div><img src="${x.src}" onclick="lightbox(this.src)"><b>${esc(x.lab)}</b><span>${esc((x.date || '').replace(/-/g, '/'))}</span></div>`).join('')}</div></div>` : '';
+  const list = reps.length ? reps.map(r => { const m = monthsFrom(st, r.date), cm = r.comments || [];
+    return `<div class="rep" id="rep_${r.id}"><div class="repH"><span class="rt">${esc(r.date.replace(/-/g, '/'))}</span>${st && r.date < st ? '<span class="mo pre">開始前</span>' : m != null ? `<span class="mo">${m < 0.3 ? '装置装着' : m.toFixed(1) + 'か月'}</span>` : ''}
+        ${r.wireU ? `<span class="wchip">上 ${esc(r.wireU)}</span>` : ''}${r.wireL ? `<span class="wchip">下 ${esc(r.wireL)}</span>` : ''}<span style="flex:1"></span><span class="muted" style="font-size:12px">${esc(denName(c.dentist))}</span>
+        ${isDen() ? `<button class="mini danger" title="この報告を削除" onclick="rpDel('${r.id}')">削除</button>` : ''}</div>
+      ${r.text ? `<div style="white-space:pre-wrap;margin-top:4px">${rich(r.text)}</div>` : ''}${r.photos.length ? `<div class="thumbs">${r.photos.map((p, i) => `<span class="thW"><img src="${p}" onclick="lightbox(this.src)">${isDir() ? '' : `<button class="annB" title="線・丸・文字を書き込む" onclick="annRep('${r.id}',${i})">✎</button>`}${(r.annBy || {})[i] ? `<span class="annTag" title="書き込み：${esc(r.annBy[i].by)} ${fmtT(r.annBy[i].ts)}">✎ ${esc(r.annBy[i].by)}</span>` : ''}</span>`).join('')}</div>` : ''}
+      <div class="cmts">${cm.map(x => `<div class="cmt ${x.role}"><b>${esc(x.name)}</b><span class="muted">${fmtT(x.ts)}</span>${x.editedAt && !x.deleted ? '<span class="edM">（編集済み）</span>' : ''}${isMine(x) && seenBy(c, x.ts) ? '<span class="rd">既読</span>' : ''}${isMine(x) && !x.deleted && canFix(x) ? `<span class="fixOps"><button onclick="fixMsg('c','${x.id}','${r.id}')">編集</button><button onclick="delMsg('c','${x.id}','${r.id}')">削除</button></span>` : ''}<div class="${x.deleted ? 'delB' : ''}">${x.deleted ? 'コメントは削除されました' : rich(x.text)}</div></div>`).join('')}
+        ${isDir() ? '' : `<div class="cmtIn"><input placeholder="${isSup() ? 'この経過への指導・コメント' : 'この経過について相談・コメント'}（Enterで送信）" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();addCmt('${r.id}',this)}"><button class="mini palB" title="歯式を入れる" onclick="openPal(this.previousElementSibling)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button><button class="mini" onclick="addCmt('${r.id}',this.parentNode.querySelector('input'))">送信</button></div>`}</div></div>`; }).join('')
+    : `<div class="muted">${canAdd ? 'まだ経過報告はありません。→ 上の欄に処置内容と写真を入れて「送る」' : isDen() ? 'まだ経過報告はありません。→ 治療方針が共有されたら「▶ 治療開始」を押して、来院ごとに送ってください' : '方針が共有されて治療が始まると、先生から経過報告が届きます。'}</div>`;
+  return form + strip + `<div class="card"><h3>経過の記録${reps.length ? `<span class="muted" style="font-weight:400;font-size:12.5px">　${reps.length}回${st ? '・開始から ' + monthsFrom(st, reps[0].date).toFixed(1) + 'か月' : ''}</span>` : ''}</h3>${list}</div>`;
+}
+function addCmt(rid, inp){
+  const v = inp.value.trim(); if (!v) return; const c = curCase(), r = c.reports.find(x => x.id === rid); if (!r) return;
+  (r.comments = r.comments || []).push({id:uid(), role:isSup() ? 'sup' : 'den', name:myName(), text:v, ts:now()}); c.updated = now();
+  addSys(c, `${myName()}が ${r.date.replace(/-/g, '/')} の経過にコメントしました`);
+  markRead(c); save(true); renderMain(); renderChat(); renderList();
+  const ni = document.querySelector(`#rep_${rid} .cmtIn input`); if (ni) ni.focus();
+}
+function rpDel(id){ if (!confirm('この経過報告を削除しますか？')) return; const c = curCase(); c.reports = c.reports.filter(r => r.id !== id); c.updated = now(); save(true); renderMain(); }
+let RP = [];
+function rpDraw(){ $('#rpThumbs').innerHTML = RP.map((p, i) => `<span class="thW"><img src="${p}" onclick="lightbox(this.src)"><button class="annB" title="線・丸・文字を書き込む" onclick="annRP(${i})">✎</button><button class="annB x" title="外す" onclick="RP.splice(${i},1);rpDraw()">×</button></span>`).join(''); }
+async function rpPick(){ const fs = await pickFiles(true); for (const f of fs){ try { RP.push(await toJpeg(f, 1400)); } catch(e){} } rpDraw(); }
+function rpSend(){
+  const c = curCase(), text = $('#rpText').value.trim(), date = $('#rpDate').value; if (!text && !RP.length) return alert('内容か写真を入れてください');
+  c.reports.push({id:uid(), date, text, wireU:$('#rpWU').value.trim(), wireL:$('#rpWL').value.trim(), photos:RP.slice(), comments:[], ts:now()}); RP = []; window._rpOrig = {}; window._rpAnn = {};
+  if (c.status === 'shared' && !c.treatStartDate){ c.treatStartDate = date; c.status = 'treating'; autoPhase(c, 'Leveling中'); addSys(c, `治療開始日を ${date.replace(/-/g, '/')} にしました（最初の経過報告の日）`); }
+  addSys(c, `${myName()}が経過報告（${date.replace(/-/g, '/')}）を送りました`); c.updated = now(); save(true); render();
+}
+
+/* --- チャット --- */
+function renderChat(){
+  const c = curCase(), el = $('#chatPane');
+  if (!c){ el.innerHTML = `<div class="chd">チャット</div><div class="empty">症例を選ぶと、その症例のチャットが出ます。</div>`; return; }
+  const keep = $('#chatIn') ? $('#chatIn').value : '', hadFocus = document.activeElement && document.activeElement.id === 'chatIn', selS = hadFocus ? document.activeElement.selectionStart : 0, mscroll = $('#msgs') ? $('#msgs').scrollTop : null, atBottom = $('#msgs') ? $('#msgs').scrollHeight - $('#msgs').scrollTop - $('#msgs').clientHeight < 40 : true;
+  el.ondragover = e => { if (isDir() || c.status === 'draft' || ![...(e.dataTransfer.types || [])].includes('Files')) return; e.preventDefault(); el.classList.add('drag'); };
+  el.ondragleave = e => { if (!el.contains(e.relatedTarget)) el.classList.remove('drag'); };
+  el.ondrop = e => { el.classList.remove('drag'); if (isDir() || c.status === 'draft') return; chatDrop(e); };
+  const msgs = S.msgs[c.id] || [], meRole = isSup() ? 'sup' : isDen() ? 'den' : '-', other = isSup() ? denName(c.dentist) : SUP_NAME;
+  el.innerHTML = `<div class="chd">${esc(pname(c))}<small>${esc(other)}</small></div>
+    <div class="msgs" id="msgs">${msgs.length ? msgs.map(m => m.role === 'sys' ? `<div class="msg sys"><div class="b">${esc(m.text)}・${fmtT(m.ts)}</div></div>`
+      : m.deleted ? `<div class="msg ${m.role === meRole ? 'me' : ''}"><div class="who">${esc(m.name)}・${fmtT(m.ts)}</div><div class="b delB">メッセージは削除されました</div></div>`
+      : `<div class="msg ${m.role === meRole ? 'me' : ''}"><div class="who">${esc(m.name)}・${fmtT(m.ts)}${m.editedAt ? ' <span class="edM">（編集済み）</span>' : ''}${m.role === meRole && seenBy(c, m.ts) ? ' <span class="rd">既読</span>' : ''}${m.role === meRole && canFix(m) ? `<span class="fixOps"><button onclick="fixMsg('m','${m.id}')">編集</button><button onclick="delMsg('m','${m.id}')">削除</button></span>` : ''}</div><div class="bw"><div class="b">${rich(m.text)}${(m.imgs || []).map((p, i) => `<img src="${p}" onclick="lightbox(S.msgs['${c.id}'].find(x=>x.id==='${m.id}').imgs[${i}])">`).join('')}</div>${isDir() ? '' : `<button class="rxBtn" title="👍 ✅ 🙏 で返す" onclick="event.stopPropagation();UI.rxOpen=UI.rxOpen==='${m.id}'?null:'${m.id}';renderChat()">☺＋</button>`}${UI.rxOpen === m.id ? rxBar(m) : ''}</div>${rxChips(m)}</div>`).join('')
+      : `<div class="empty" style="padding:20px">まだメッセージはありません。</div>`}</div>
+    ${UI.pend.length ? `<div class="pend">${UI.pend.map((p, i) => `<span><img src="${p}"><button onclick="UI.pend.splice(${i},1);renderChat()">×</button></span>`).join('')}</div>` : ''}
+    ${isDir() ? `<div class="cin muted" style="font-size:12.5px">院長は閲覧のみです。</div>` : c.status === 'draft' ? `<div class="cin muted" style="font-size:12.5px">提出すると、監修医とチャットできます。</div>` : `<div class="cin"><button class="att attImg" title="写真を添付（ドラッグ＆ドロップでもOK）" onclick="chatAttach()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg></button><button class="att palB" title="歯式を入れる" onclick="openPal($('#chatIn'))"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button>
+      <textarea id="chatIn" rows="1" placeholder="予約・連絡など（治療の指導・相談は経過へのコメントへ）" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendMsg()}"></textarea><button class="primary" onclick="sendMsg()">送信</button></div>`}`;
+  const t = $('#chatIn'); if (t){ t.value = keep; if (hadFocus){ t.focus(); t.setSelectionRange(selS, selS); } }
+  if (atBottom || mscroll == null) scrollChat(); else $('#msgs').scrollTop = mscroll;
+  if (!isM() || UI.tab === 'chat') markRead(c);
+}
+function scrollChat(){ const m = $('#msgs'); if (m) m.scrollTop = m.scrollHeight; }
+async function chatAttach(){ const fs = await pickFiles(true); for (const f of fs){ try { UI.pend.push(await toJpeg(f, 1400)); } catch(e){} } renderChat(); }
+async function chatDrop(e){ e.preventDefault(); e.stopPropagation(); $('#chatPane').classList.remove('drag'); for (const f of [...e.dataTransfer.files].filter(f => f.type.startsWith('image/'))){ try { UI.pend.push(await toJpeg(f, 1400)); } catch(_){} } renderChat(); }
+function sendMsg(){
+  const c = curCase(), t = $('#chatIn'), text = t.value.trim(); if (!text && !UI.pend.length) return;
+  (S.msgs[c.id] = S.msgs[c.id] || []).push({id:uid(), role:isSup() ? 'sup' : 'den', name:myName(), text, imgs:UI.pend.slice(), ts:now()});
+  UI.pend = []; t.value = ''; c.updated = now(); markRead(c); save(true); renderChat(); renderList();
+}
+
+/* --- 歯式（Palmer）：文中に [[P:UR32,UL3]] の形で入れて、十字の歯式で表示する --- */
+const PQ = ['UR', 'UL', 'LR', 'LL'];
+const PAL_RE = /\[\[P:([A-Z0-9,]*)\]\]/g;
+const PAL_RE2 = /⟦([^⟧]*)⟧/g;
+function palFromPlain(t){ const o = {UR:'', UL:'', LR:'', LL:''}, Q = {'右上':'UR', '左上':'UL', '右下':'LR', '左下':'LL'}; String(t).split('・').forEach(p => { const q = Q[p.slice(0, 2)]; if (q) o[q] += p.slice(2).replace(/[^1-8A-E]/g, ''); }); return o; }
+function palParse(code){ const o = {UR:'', UL:'', LR:'', LL:''}; code.split(',').forEach(p => { const q = p.slice(0, 2); if (o[q] !== undefined) o[q] = p.slice(2); }); return o; }
+function palSort(q, t){ const ord = c => /\d/.test(c) ? +c : 'ABCDE'.indexOf(c) + 0.5; return [...new Set(t.split(''))].sort((a, b) => ord(a) - ord(b)).join(''); }
+function palHtml(o){ const r = q => esc(palSort(q, o[q] || '').split('').reverse().join('')), l = q => esc(palSort(q, o[q] || ''));
+  return `<span class="pal" title="歯式"><span class="q ur">${r('UR')}</span><span class="q ul">${l('UL')}</span><span class="q lr">${r('LR')}</span><span class="q ll">${l('LL')}</span></span>`; }
+function palPlain(o){ return PQ.filter(q => o[q]).map(q => ({UR:'右上', UL:'左上', LR:'右下', LL:'左下'})[q] + palSort(q, o[q])).join('・'); }
+function rich(t){ return esc(t).replace(PAL_RE, (m, code) => palHtml(palParse(code))).replace(PAL_RE2, (m, t2) => palHtml(palFromPlain(t2))); }
+let PAL = null;
+function openPal(target){
+  PAL = {target, sel:{UR:'', UL:'', LR:'', LL:''}, deci:false};
+  drawPal(); openModal();
+}
+function drawPal(){
+  const P = PAL, teeth = P.deci ? ['E', 'D', 'C', 'B', 'A'] : ['8', '7', '6', '5', '4', '3', '2', '1'];
+  const btn = (q, t) => `<button class="pt ${P.sel[q].includes(t) ? 'on' : ''}" onclick="palTog('${q}','${t}')">${t}</button>`;
+  const side = (q, rev) => (rev ? teeth : teeth.slice().reverse()).map(t => btn(q, t)).join('');
+  const any = PQ.some(q => P.sel[q]);
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">歯式を入れる</h3>
+    <div class="row" style="gap:6px;margin-bottom:8px"><button class="mini ${P.deci ? '' : 'primary'}" onclick="PAL.deci=false;drawPal()">永久歯</button><button class="mini ${P.deci ? 'primary' : ''}" onclick="PAL.deci=true;drawPal()">乳歯</button>
+      <span class="muted" style="font-size:12px">押した歯をまとめて1つの歯式にします（永久歯と乳歯を混ぜても可）</span></div>
+    <div class="palPick"><div class="pr"><span class="lab">右上</span>${side('UR', true)}<span class="mid"></span>${side('UL', false)}<span class="lab">左上</span></div>
+      <div class="pr bot"><span class="lab">右下</span>${side('LR', true)}<span class="mid"></span>${side('LL', false)}<span class="lab">左下</span></div></div>
+    <div class="row" style="gap:4px;margin-top:8px;flex-wrap:wrap"><span class="muted" style="font-size:12px">よく使う：</span>${[['上下3-3', 'UR321,UL123,LR321,LL123'], ['上顎7-7', 'UR7654321,UL1234567'], ['下顎7-7', 'LR7654321,LL1234567'], ['上下4番', 'UR4,UL4,LR4,LL4'], ['上下8番', 'UR8,UL8,LR8,LL8']].map(([n, c]) => `<button class="mini" onclick="PAL.sel=Object.assign({UR:'',UL:'',LR:'',LL:''},palParse('${c}'));drawPal()">${n}</button>`).join('')}
+      <button class="mini" onclick="PAL.sel={UR:'',UL:'',LR:'',LL:''};drawPal()">クリア</button></div>
+    <div class="palPrev">${any ? `${palHtml(P.sel)}<span class="muted" style="margin-left:10px">${esc(palPlain(P.sel))}</span>` : '<span class="muted">歯を押してください</span>'}</div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button onclick="closeModal()">やめる</button><button class="primary" ${any ? '' : 'disabled'} onclick="palInsert()">入れる</button></div>`;
+}
+function palTog(q, t){ const s = PAL.sel[q]; PAL.sel[q] = s.includes(t) ? s.replace(t, '') : s + t; drawPal(); }
+function openPalKeep(el){ const kind = el; const txt = el.value; const back = $('#modalIn').innerHTML; PAL = {target:null, sel:{UR:'', UL:'', LR:'', LL:''}, deci:false, back, txt}; drawPal(); }
+function palInsert(){
+  if (PAL && PAL.back){ const P = PAL, code = '⟦' + palPlain(P.sel) + '⟧'; $('#modalIn').innerHTML = P.back; const t = $('#fixIn'); t.value = (P.txt ? P.txt.replace(/\s*$/, ' ') : '') + code + ' '; t.focus(); PAL = null; return; }
+  const P = PAL, code = '⟦' + palPlain(P.sel) + '⟧', el = P.target; closeModal();
+  if (!el) return;
+  const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? el.value.length, pre = el.value.slice(0, a), post = el.value.slice(b);
+  const ins = (pre && !/\s$/.test(pre) ? ' ' : '') + code + ' ';
+  el.value = pre + ins + post; el.focus(); const pos = (pre + ins).length; try { el.setSelectionRange(pos, pos); } catch(e){}
+  el.dispatchEvent(new Event('input'));
+}
+/* --- 既読 --- */
+function isMine(x){ return x.role === (isSup() ? 'sup' : isDen() ? 'den' : '-'); }
+function seenBy(c, ts){ const k = otherReadKey(c); return k && ((S.read[k] || {})[c.id] || 0) >= ts; }
+
+/* --- 通知（ベル・画面の通知・デスクトップ通知） --- */
+function myEvents(){
+  if (isDir()) return [];
+  const me = isSup() ? 'sup' : 'den', out = [];
+  for (const c of visibleCases()){
+    const last = (S.read[readKey()] || {})[c.id] || 0, pid = pname(c);
+    (S.msgs[c.id] || []).forEach(m => { if (m.role !== me && m.role !== 'sys') out.push({c, ts:m.ts, who:m.name, text:m.text || '（写真）', tab:null, unread:m.ts > last, pid});
+      else if (m.role === 'sys' && !m.text.startsWith(myName())) out.push({c, ts:m.ts, who:'', text:m.text, tab:null, unread:false, sys:true, pid}); });
+    cmtAll(c).forEach(x => { if (x.role !== me) out.push({c, ts:x.ts, who:x.name, text:'経過へのコメント：' + x.text, tab:'progress', unread:x.ts > last, pid}); });
+    if (isSup()) (c.reports || []).forEach(r => out.push({c, ts:r.ts || 0, who:denName(c.dentist), text:'経過報告：' + (r.text || '（写真）'), tab:'progress', unread:(r.ts || 0) > last, pid}));
+  }
+  return out.sort((a, b) => b.ts - a.ts);
+}
+const plain = t => String(t || '').replace(PAL_RE, (m, code) => palPlain(palParse(code))).replace(PAL_RE2, (m, t2) => t2);
+function renderBell(){
+  const b = $('#bellBtn'); if (!b) return;
+  b.style.display = isDir() ? 'none' : '';
+  const n = myEvents().filter(e => e.unread).length;
+  b.querySelector('.bn').textContent = n || ''; b.querySelector('.bn').style.display = n ? '' : 'none';
+}
+function openBell(){
+  const ev = myEvents().slice(0, 40);
+  $('#modalIn').innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">お知らせ</h3><button class="mini" onclick="openNotifSettings()">⚙ 通知の設定</button></div>
+    <div class="bellList">${ev.length ? ev.map((e, i) => `<div class="bi ${e.unread ? 'un' : ''} ${e.sys ? 'sys' : ''}" onclick="bellGo(${i})"><div class="row" style="justify-content:space-between"><b>${esc(e.pid)}${e.who ? ' ・ ' + esc(e.who) : ''}</b><span class="muted" style="font-size:11px">${fmtT(e.ts)}</span></div><div class="bt">${esc(plain(e.text)).slice(0, 80)}</div></div>`).join('') : '<div class="empty">お知らせはありません。</div>'}</div>`;
+  window._bellEv = ev; openModal();
+}
+function bellGo(i){ const e = window._bellEv[i]; closeModal(); openCase(e.c.id); if (e.tab){ UI.tab = e.tab; renderMain(); } }
+let NOTI = {last:0};
+function notifyNew(){
+  const ev = myEvents().filter(e => e.unread && !e.sys && e.ts > NOTI.last);
+  if (NOTI.last) ev.slice(0, 3).forEach(e => {
+    if (UI.caseId === e.c.id && !document.hidden) return;
+    toast(`<b>${esc(e.pid)} ・ ${esc(e.who)}</b><br>${esc(plain(e.text)).slice(0, 60)}`, () => { openCase(e.c.id); if (e.tab){ UI.tab = e.tab; renderMain(); } });
+    if (document.hidden && S.notif && S.notif[ROLE] && 'Notification' in window && Notification.permission === 'granted') try { new Notification(`${e.pid}・${e.who}`, {body:plain(e.text).slice(0, 80), tag:e.c.id}); } catch(_){}
+  });
+  NOTI.last = Math.max(NOTI.last, ...myEvents().map(e => e.ts), 1);
+}
+function toast(html, onclick){
+  let box = $('#toasts'); if (!box){ box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); }
+  const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = html; t.onclick = () => { t.remove(); onclick && onclick(); };
+  box.appendChild(t); setTimeout(() => t.classList.add('out'), 6000); setTimeout(() => t.remove(), 6600);
+}
+function openNotifSettings(){
+  const on = !!(S.notif && S.notif[ROLE]), perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">通知の設定（${esc(myName())}）</h3>
+    <label class="chk"><input type="checkbox" ${on ? 'checked' : ''} onchange="setDeskNotif(this.checked)"> このパソコン・スマホの画面に通知を出す（別のタブ・アプリを見ているとき）</label>
+    <div class="muted" style="font-size:12px;margin-left:22px">${perm === 'denied' ? 'ブラウザで通知がブロックされています。アドレスバーの鍵マークから許可してください。' : perm === 'unsupported' ? 'このブラウザは通知に対応していません。' : 'ページを開いている間だけ届きます。'}</div>
+    <div class="grpT" style="margin-top:14px">本番版で使える予定の通知</div>
+    <label class="chk"><input type="checkbox" disabled> LINEで受け取る</label>
+    <label class="chk"><input type="checkbox" disabled> メールで受け取る（まとめて1日1回／すぐ）</label>
+    <div class="muted" style="font-size:12px">いまは、このアプリを開いている間（別のタブでもOK）にお知らせが出ます。アプリを閉じていても届く通知は、次の段階で追加します。</div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="closeModal()">閉じる</button></div>`;
+  openModal();
+}
+async function setDeskNotif(v){
+  S.notif = S.notif || {};
+  if (v && 'Notification' in window && Notification.permission !== 'granted'){ const r = await Notification.requestPermission(); if (r !== 'granted'){ alert('ブラウザで通知が許可されませんでした'); v = false; } }
+  S.notif[ROLE] = v; save(true); openNotifSettings();
+}
+
+/* --- 指導記録（印刷・PDF保存） --- */
+function recEntries(c, from, to){
+  const in_ = t => (!from || t >= from) && (!to || t < to), out = [];
+  // チャットで話した内容は入れない（提出・方針共有・ステータス変更などの出来事だけ残す）
+  (c.reports || []).forEach(r => { if (in_(r.ts || 0)) out.push({ts:r.ts || 0, kind:'rep', who:denName(c.dentist), text:`経過報告（${r.date.replace(/-/g, '/')}）${r.wireU || r.wireL ? ` 上 ${r.wireU || '—'} ／ 下 ${r.wireL || '—'}` : ''}\n${r.text || ''}`, imgs:r.photos.length});
+    (r.comments || []).forEach(x => { if (in_(x.ts) && !x.deleted) out.push({ts:x.ts, kind:x.role === 'sup' ? 'guide' : 'cmt', who:x.name, text:`（${r.date.replace(/-/g, '/')}の経過へ）${x.text}`}); }); });
+  return out.sort((a, b) => a.ts - b.ts);
+}
+function recCaseHtml(c, from, to){
+  const d = (c.dx || {}).shared, ent = recEntries(c, from, to), guide = ent.filter(e => e.kind === 'guide').length;
+  return `<section class="rc"><h2>${esc(pname(c))}<span>${esc(denName(c.dentist))}・${esc(phaseText(c))}${c.treatStartDate ? `・治療開始 ${esc(c.treatStartDate.replace(/-/g, '/'))}（${treatMonths(c).toFixed(1)}か月）` : ''}</span></h2>
+    <table class="rkv"><tr><th>年齢・性別</th><td>${esc(c.info.age || '')}歳 ${esc(c.info.sex || '')}</td><th>提出日</th><td>${c.submittedAt ? fmtD(c.submittedAt) : '—'}</td></tr><tr><th>主訴</th><td colspan="3">${esc(c.info.cc || '')}</td></tr><tr><th>方針の共有</th><td>${c.dx && c.dx.sharedAt ? fmtD(c.dx.sharedAt) : '—'}</td><th>治療開始</th><td>${c.treatStartDate ? esc(c.treatStartDate.replace(/-/g, '/')) : '—'}</td></tr></table>
+    ${d ? `<h3>診断・治療方針（${fmtD(c.dx.sharedAt)} 共有）</h3><table class="rkv">${DX_FIELDS.filter(([k]) => (d[k] || '').trim()).map(([k, n]) => `<tr><th>${esc(n)}</th><td colspan="3">${rich(d[k]).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>` : ''}
+    <h3>経過と指導の記録（${ent.length}件・うち監修医の指導 ${guide}件）<small class="rnote">チャットの内容は含みません</small></h3>
+    ${ent.length ? `<table class="rlog">${ent.map(e => `<tr class="${e.kind}"><td class="t">${fmtD(e.ts)}<br>${fmtT(e.ts).split(' ').pop()}</td><td class="w">${esc(e.who) || '—'}</td><td>${rich(e.text).replace(/\n/g, '<br>')}${e.imgs ? `<span class="ri">［写真${e.imgs}枚］</span>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">この期間の記録はありません。</p>'}</section>`;
+}
+function openRecord(caseId){
+  const months = [...new Set(S.cases.flatMap(c => [...(S.msgs[c.id] || []).map(m => m.ts), ...cmtAll(c).map(x => x.ts), ...(c.reports || []).map(r => r.ts || 0)]).filter(Boolean).map(t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }))].sort().reverse();
+  REC = {caseId, month:caseId ? '' : (months[0] || '')}; REC.months = months; drawRecord();
+}
+let REC = null;
+function drawRecord(){
+  let pv = $('#printView'); if (!pv){ pv = document.createElement('div'); pv.id = 'printView'; document.body.appendChild(pv); }
+  const R_ = REC, from = R_.month ? new Date(R_.month + '-01T00:00:00').getTime() : 0, to = R_.month ? new Date(new Date(R_.month + '-01T00:00:00').setMonth(new Date(R_.month + '-01T00:00:00').getMonth() + 1)).getTime() : 0;
+  const cases = R_.caseId ? [S.cases.find(c => c.id === R_.caseId)] : visibleCases().filter(c => recEntries(c, from, to).length);
+  const title = R_.caseId ? `指導記録　${esc(cases[0].info.pid || '')}` : `月次の指導記録　${R_.month ? R_.month.replace('-', '年') + '月' : ''}`;
+  pv.innerHTML = `<div class="pvBar noprint"><b>${title}</b><select onchange="REC.month=this.value;drawRecord()"><option value="">${R_.caseId ? '全期間' : '月を選ぶ'}</option>${R_.months.map(m => `<option value="${m}" ${m === R_.month ? 'selected' : ''}>${m.replace('-', '年')}月</option>`).join('')}</select>
+      ${R_.caseId ? `<button onclick="REC.caseId=null;REC.month=REC.months[0]||'';drawRecord()">月次の記録（全症例）へ</button>` : ''}<span style="flex:1"></span><button class="primary" onclick="printNow(this)">印刷・PDFで保存</button><button onclick="$('#printView').remove()">閉じる</button></div>
+    <div class="pvPage"><div class="rh"><div><div class="rt1">${title}</div><div class="muted">${R_.month ? R_.month.replace('-', '年') + '月分' : '全期間'}　作成：${esc(myName())}　${fmtD(Date.now())}</div></div><div class="rlogo">Ortho Notes Link</div></div>
+      ${!R_.caseId ? `<table class="rsum"><tr><th>患者</th><th>担当</th><th>ステータス</th><th>治療開始から</th><th>記録</th><th>指導</th></tr>${cases.map(c => { const e = recEntries(c, from, to); return `<tr><td>${esc(pname(c))}${c.info.pid ? `<small class="pidS">${esc(c.info.pid)}</small>` : ''}</td><td>${esc(denName(c.dentist))}</td><td>${esc(phaseText(c))}</td><td>${c.treatStartDate ? treatMonths(c).toFixed(1) + 'か月' : '—'}</td><td>${e.length}</td><td>${e.filter(x => x.kind === 'guide').length}</td></tr>`; }).join('') || '<tr><td colspan="6">この月の記録はありません</td></tr>'}</table>` : ''}
+      ${cases.map(c => recCaseHtml(c, from, to)).join('')}</div>`;
+}
+
+/* --- 患者さん向けの説明資料（Ortho Notesの説明資料と同じ形・印刷・PDF保存） --- */
+const DOC_NOTES = ['歯ぐきが下がったり、歯と歯の間に小さなすき間（ブラックトライアングル）ができることがあります。',
+  '装置のまわりは汚れがたまりやすく、むし歯や歯肉炎になりやすくなります。毎日ていねいに歯みがきをしてください。',
+  'まれに、歯の根が短くなる（歯根吸収）ことがあります。',
+  '治療期間は目安です。歯の動き方や通院の状況によって前後します。',
+  '治療が終わった後は、歯が元に戻らないように保定装置（リテーナー）を使っていただく必要があります。',
+  '装置が外れた・痛みが強いなど、困ったことがあれば、次の予約を待たずにクリニックへご連絡ください。'];
+let DOC = null;
+function openDoc(caseId){ const c = S.cases.find(x => x.id === caseId); DOC = {caseId, set:'base', opt:{photo:1, xray:1, extra:1, poly:1, plan2:1, notes:1}, clinic:(LINK.clinic && LINK.clinic.name) || ''}; drawDoc(); }
+function drawDoc(){
+  const c = S.cases.find(x => x.id === DOC.caseId), d = c.dx || {}, sv = isSup() ? d : (d.shared || {}), O = DOC.opt;
+  const P = DOC.set === 'base' ? c : (c.sets || []).find(x => x.id === DOC.set) || c, ph = P.photos || {};
+  const pDate = P === c ? (c.submittedAt ? fmtD(c.submittedAt) : '') : (P.date || '').replace(/-/g, '/');
+  const img = (k, cap, h) => ph[k] ? `<figure style="height:${h}mm"><img src="${ph[k]}"><figcaption>${cap}</figcaption></figure>` : `<figure class="none" style="height:${h}mm"><div>${cap}</div></figure>`;
+  const head = (sub) => `<div class="dh"><span class="dcl">${esc(DOC.clinic)}</span><span>${fmtD(Date.now())} 作成</span></div>${sub ? `<div class="dsub">${sub}</div>` : ''}`;
+  const pages = [];
+  // 1ページ目：表紙＋顔・口の中
+  pages.push(`${head()}<h1 class="dt">矯正治療　検査結果と治療方針のご説明</h1>
+    <div class="dpat"><div><small>患者さま</small><b>${esc(c.info.name || '')} 様</b></div><div><small>検査日</small><b>${esc(pDate)}</b></div><div><small>担当医</small><b>${esc(denName(c.dentist))}</b></div><div><small>矯正監修</small><b>${esc(SUP_NAME)}</b></div></div>
+    ${c.info.cc ? `<div class="dsec">ご相談の内容</div><p class="dp">${esc(c.info.cc)}</p>` : ''}
+    ${O.photo ? `<div class="dsec">お顔とお口の中の写真${P === c ? '' : `（${esc(setLabel(c, P))}）`}</div>
+      <div class="dg3">${img('fF', '正面', 52)}${img('fS', '横顔', 52)}${img('fSm', '笑顔', 52)}</div>
+      <div class="dg3">${img('iR', '右側', 38)}${img('iF', '正面', 38)}${img('iL', '左側', 38)}</div>
+      <div class="dg2">${img('iU', '上の歯（かみ合わせの面）', 42)}${img('iLo', '下の歯（かみ合わせの面）', 42)}</div>` : ''}`);
+  // 2ページ目：レントゲン・その他
+  const ex = P.extras || [];
+  if ((O.xray && (ph.pano || ph.ceph || ph.cephPA)) || (O.extra && ex.length)) pages.push(`${head()}
+    ${O.xray && (ph.pano || ph.ceph || ph.cephPA) ? `<div class="dsec">レントゲン写真</div>${ph.pano ? `<div class="dg1">${img('pano', 'パノラマ（歯全体）', 80)}</div>` : ''}<div class="dg2">${ph.ceph ? img('ceph', 'セファロ（横顔の骨格）', 80) : ''}${ph.cephPA ? img('cephPA', 'セファロ（正面）', 80) : ''}</div>` : ''}
+    ${O.extra && ex.length ? `<div class="dsec">その他の写真</div><div class="dg3">${ex.slice(0, 6).map(x => `<figure style="height:44mm"><img src="${x.src}"><figcaption>${esc(x.cap || '')}</figcaption></figure>`).join('')}</div>` : ''}`);
+  // 3ページ目：分析（ポリゴンなど）
+  const imgs = (sv.att || []).filter(a => a.kind === 'img');
+  if (O.poly && imgs.length) pages.push(`${head()}<div class="dsec">分析の結果</div><p class="dp muted">レントゲンをもとに、骨格や歯の傾きを平均的な値と比べた図です。</p>
+    ${imgs.map(a => `<div class="dg1"><figure style="height:${imgs.length > 1 ? 105 : 200}mm"><img src="${a.src}"><figcaption>${esc(a.title || '')}</figcaption></figure></div>`).join('')}`);
+  // 4ページ目：診断と治療方針
+  const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const box = (t, v, cls) => v && v.trim() ? `<div class="dbox ${cls || ''}"><div class="dbt">${t}</div>${lines(v).map(l => `<div>${rich(l)}</div>`).join('')}</div>` : '';
+  pages.push(`${head()}<div class="dsec">診断</div>
+    ${sv.name ? `<p class="dp"><b>${esc(sv.name)}</b></p>` : ''}${lines(sv.problems).length ? `<ul class="dul">${lines(sv.problems).map(l => `<li>${rich(l)}</li>`).join('')}</ul>` : ''}
+    <div class="dsec">治療の方針</div>
+    ${box('第1案（おすすめ）', sv.plan1, 'rec')}${O.plan2 ? box('第2案', sv.plan2) : ''}
+    <table class="dkv">${sv.extraction ? `<tr><th>抜歯</th><td>${rich(sv.extraction)}</td></tr>` : ''}${sv.appliance ? `<tr><th>使用する装置</th><td>${rich(sv.appliance)}</td></tr>` : ''}${sv.period ? `<tr><th>治療期間の目安</th><td>${rich(sv.period)}</td></tr>` : ''}</table>
+    ${O.notes ? `<div class="dsec">矯正治療を受けるにあたって</div><ul class="dul small">${DOC_NOTES.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
+    <div class="dsign"><div>説明日　　　年　　月　　日</div><div>説明者</div><div>患者さま（保護者）署名</div></div>`);
+  let pv = $('#printView'); if (!pv){ pv = document.createElement('div'); pv.id = 'printView'; document.body.appendChild(pv); }
+  const noDx = !sv.plan1 && !sv.name;
+  pv.innerHTML = `<div class="pvBar noprint"><b>説明資料　${esc(c.info.name || '')} 様</b>
+      <input style="width:180px" value="${esc(DOC.clinic)}" title="医院名" oninput="DOC.clinic=this.value;clearTimeout(window._dT);window._dT=setTimeout(drawDoc,500)">
+      <select onchange="DOC.set=this.value;drawDoc()">${[['base', '初診時の写真'], ...sortedSets(c).map(x => [x.id, setLabel(c, x) + 'の写真'])].map(([v, t]) => `<option value="${v}" ${DOC.set === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+      ${[['photo', '写真'], ['xray', 'レントゲン'], ['extra', 'その他の写真'], ['poly', '分析図'], ['plan2', '第2案'], ['notes', '注意事項']].map(([k, t]) => `<label class="chk" style="margin:0"><input type="checkbox" ${O[k] ? 'checked' : ''} onchange="DOC.opt.${k}=this.checked?1:0;drawDoc()">${t}</label>`).join('')}
+      <span style="flex:1"></span><button class="primary" onclick="printNow(this)">印刷・PDFで保存</button><button onclick="$('#printView').remove()">閉じる</button></div>
+    ${noDx ? `<div class="alert warn noprint" style="max-width:210mm;margin:12px auto 0">${isSup() ? '診断・治療方針がまだ入っていません。「診断・治療方針」タブで書くと、ここに反映されます。' : '監修医の診断・治療方針がまだ共有されていません。共有されると、ここに反映されます。'}</div>` : isSup() && d.sharedAt && JSON.stringify(DX_FIELDS.map(([k]) => d[k] || '')) !== JSON.stringify(DX_FIELDS.map(([k]) => (d.shared || {})[k] || '')) ? `<div class="alert info noprint" style="max-width:210mm;margin:12px auto 0">先生に共有していない変更も含めて表示しています。</div>` : ''}
+    ${pages.map(pg => `<div class="pvPage docPg">${pg}</div>`).join('')}`;
+}
+
+/* --- 新規相談の件数（期間を指定・PDF） --- */
+let STAT = null;
+const ymdOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function openStats(){ const t = new Date(); STAT = {from:ymdOf(new Date(t.getFullYear(), t.getMonth(), 1)), to:ymdOf(t), den:''}; drawStats(); }
+function statRange(k){ const t = new Date(), y = t.getFullYear(), m = t.getMonth();
+  const r = {thisM:[new Date(y, m, 1), t], lastM:[new Date(y, m - 1, 1), new Date(y, m, 0)], last3:[new Date(y, m - 2, 1), t], thisY:[new Date(y, 0, 1), t], all:[new Date(Math.min(t.getTime(), ...S.cases.filter(c => c.submittedAt).map(c => c.submittedAt))), t]}[k];
+  STAT.from = ymdOf(r[0]); STAT.to = ymdOf(r[1]); drawStats(); }
+function drawStats(){
+  if (STAT.from > STAT.to){ const t = STAT.from; STAT.from = STAT.to; STAT.to = t; }
+  const from = new Date(STAT.from + 'T00:00:00').getTime(), to = new Date(STAT.to + 'T00:00:00').getTime() + 864e5;
+  const all = S.cases.filter(c => c.submittedAt && c.submittedAt >= from && c.submittedAt < to && (!STAT.den || c.dentist === STAT.den)).sort((a, b) => a.submittedAt - b.submittedAt);
+  const byDen = DENTISTS.map(d => ({d, n:all.filter(c => c.dentist === d.id).length})).filter(x => !STAT.den || x.d.id === STAT.den);
+  const months = []; { const a = new Date(STAT.from + 'T00:00:00'), b = new Date(STAT.to + 'T00:00:00'); let cur = new Date(a.getFullYear(), a.getMonth(), 1); while (cur <= b && months.length < 600){ months.push(cur); cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1); } }
+  const byYear = months.length > 24;
+  if (byYear){ const ys = [...new Set(months.map(mm => mm.getFullYear()))]; months.length = 0; ys.forEach(y => months.push(new Date(y, 0, 1))); }
+  const mCount = months.map(mm => ({mm, n:all.filter(c => { const d = new Date(c.submittedAt); return d.getFullYear() === mm.getFullYear() && (byYear || d.getMonth() === mm.getMonth()); }).length}));
+  const maxN = Math.max(1, ...mCount.map(x => x.n)), treated = all.filter(c => c.treatStartDate).length;
+  let pv = $('#printView'); if (!pv){ pv = document.createElement('div'); pv.id = 'printView'; document.body.appendChild(pv); }
+  const per = `${STAT.from.replace(/-/g, '/')} 〜 ${STAT.to.replace(/-/g, '/')}`;
+  pv.innerHTML = `<div class="pvBar noprint" style="flex-wrap:wrap"><b>新規相談の件数</b>
+      <input type="date" value="${STAT.from}" onchange="STAT.from=this.value;drawStats()" style="width:auto"> 〜 <input type="date" value="${STAT.to}" onchange="STAT.to=this.value;drawStats()" style="width:auto">
+      ${[['thisM', '今月'], ['lastM', '先月'], ['last3', '直近3か月'], ['thisY', '今年'], ['all', '全期間']].map(([k, t]) => `<button class="mini" onclick="statRange('${k}')">${t}</button>`).join('')}
+      <select style="width:auto" onchange="STAT.den=this.value;drawStats()"><option value="">すべての先生</option>${DENTISTS.map(d => `<option value="${d.id}" ${STAT.den === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
+      <span style="flex:1"></span><button class="primary" onclick="printNow(this)">印刷・PDFで保存</button><button onclick="$('#printView').remove()">閉じる</button></div>
+    <div class="pvPage"><div class="rh"><div><div class="rt1">新規相談の件数</div><div class="muted">期間：${per}${STAT.den ? '　' + esc(denName(STAT.den)) : ''}　作成：${esc(myName())}　${fmtD(Date.now())}</div></div><div class="rlogo">Ortho Notes Link</div></div>
+      <div class="stBig"><div><b>${all.length}</b><span>新規相談（提出された症例）</span></div><div><b>${treated}</b><span>そのうち治療を開始</span></div><div><b>${all.length ? Math.round(treated / all.length * 100) : 0}%</b><span>治療開始の割合</span></div></div>
+      <h3 class="stH">先生ごと</h3><table class="rsum"><tr><th>先生</th><th>新規相談</th><th>治療開始</th></tr>${byDen.map(x => `<tr><td>${esc(x.d.name)}</td><td>${x.n}件</td><td>${all.filter(c => c.dentist === x.d.id && c.treatStartDate).length}件</td></tr>`).join('')}<tr><th>合計</th><th>${all.length}件</th><th>${treated}件</th></tr></table>
+      ${mCount.length > 1 ? `<h3 class="stH">${byYear ? '年ごと' : '月ごと'}</h3><div class="stBars">${mCount.map(x => `<div><span class="n">${x.n}</span><i style="height:${x.n / maxN * 100}%"></i><span class="m">${byYear ? x.mm.getFullYear() + '年' : (x.mm.getFullYear() % 100) + '/' + (x.mm.getMonth() + 1)}</span></div>`).join('')}</div>` : ''}
+      <h3 class="stH">症例の一覧</h3>${all.length ? `<table class="rsum"><tr><th>提出日</th><th>患者</th><th>先生</th><th>主訴</th><th>現在</th></tr>${all.map(c => `<tr><td>${fmtD(c.submittedAt)}</td><td>${esc(pname(c))}</td><td>${esc(denName(c.dentist))}</td><td>${esc((c.info.cc || '').slice(0, 30))}</td><td>${c.status === 'draft' ? '下書き' : esc(phaseText(c))}${c.archived ? '（アーカイブ）' : ''}</td></tr>`).join('')}</table>` : '<p class="muted">この期間の新規相談はありません。</p>'}
+      <p class="muted" style="font-size:11px;margin-top:10px">※ 先生が「監修医に提出する」を押した日で数えています（下書きは含みません）。</p></div>`;
+}
+
+/* --- ダッシュボード（監修医・院長：症例を選んでいないとき） --- */
+function dashboard(){
+  const cs_ = visibleCases(), cnt = p => cs_.filter(c => phaseOf(c) === p && c.status !== 'draft').length;
+  return `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0;border:none;padding:0">${isDir() ? '院長用の一覧（閲覧のみ）' : '全体の状況'}</h3><span class="row"><button onclick="openStats()">📊 新規相談の件数</button><button onclick="openRecord(null)">📄 月次の指導記録</button></span></div>
+      <div class="dashChips">${PHASES.map(p => `<div><b>${cnt(p)}</b><span>${p === 'その他' ? 'その他' : p}</span></div>`).join('')}</div></div>
+    <div class="card"><table class="dashTab"><tr><th>患者</th><th>担当</th><th>ステータス</th><th>治療開始から</th><th>最近の動き</th></tr>
+      ${cs_.map(c => { const last = Math.max(c.updated || 0, ...(S.msgs[c.id] || []).map(m => m.ts)); return `<tr onclick="openCase('${c.id}')"><td><b>${esc(pname(c))}</b>${c.info.pid ? `<small class="pidS">${esc(c.info.pid)}</small>` : ''}</td><td>${esc(denName(c.dentist))}</td><td>${c.status === 'draft' ? '下書き' : esc(phaseText(c))}${c.status === 'needmore' ? '（追加資料待ち）' : ''}</td><td>${c.treatStartDate ? treatMonths(c).toFixed(1) + 'か月' : '—'}</td><td>${fmtT(last)}</td></tr>`; }).join('')}</table></div>`;
+}
+
+/* --- 足りない資料のマーク（△に！）：カーソルを合わせる・押すと中身が出る --- */
+function warnIco(c){
+  const m = missing(c), tip = `${c.status === 'draft' ? 'まだ入っていない資料' : '足りないまま提出された資料'}（${m.length}件）\n・${m.join('\n・')}${c.missingReason ? '\n\n理由：' + c.missingReason : ''}`;
+  return `<span class="warnIco ${c.status === 'draft' ? 'red' : ''}" data-tip="${esc(tip)}" tabindex="0" onclick="event.stopPropagation();tipToggle(this)" onmouseenter="tipShow(this)" onmouseleave="tipHide(this)" onfocus="tipShow(this)" onblur="tipHide(this,1)"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 2.8 22.6 21H1.4Z" fill="currentColor"/><rect x="11" y="9" width="2" height="6.5" rx="1" fill="#fff"/><circle cx="12" cy="18" r="1.25" fill="#fff"/></svg></span>`;
+}
+let TIP_PIN = null;
+function tipBox(){ let t = $('#tipBox'); if (!t){ t = document.createElement('div'); t.id = 'tipBox'; document.body.appendChild(t); } return t; }
+function tipShow(el){ const t = tipBox(), r = el.getBoundingClientRect(); t.textContent = el.dataset.tip; t.style.display = 'block';
+  const w = Math.min(280, innerWidth - 16); t.style.maxWidth = w + 'px'; t.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  const h = t.offsetHeight; t.style.top = (r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px'; }
+function tipHide(el, force){ if (TIP_PIN === el && !force) return; if (TIP_PIN === el) TIP_PIN = null; tipBox().style.display = 'none'; }
+function tipToggle(el){ if (TIP_PIN === el){ TIP_PIN = null; tipBox().style.display = 'none'; } else { TIP_PIN = el; tipShow(el); } }
+document.addEventListener('click', () => { if (TIP_PIN){ TIP_PIN = null; tipBox().style.display = 'none'; } });
+
+/* --- 送ってから1分以内なら、メッセージ・コメントを編集・削除できる --- */
+const FIX_MS = 60e3;
+const canFix = m => !m.deleted && Date.now() - m.ts < FIX_MS;
+const fixLeft = m => `あと${Math.max(1, Math.ceil((FIX_MS - (Date.now() - m.ts)) / 1000))}秒`;
+function findItem(kind, id, rid){ const c = curCase(); return kind === 'm' ? (S.msgs[c.id] || []).find(x => x.id === id) : ((c.reports.find(r => r.id === rid) || {}).comments || []).find(x => x.id === id); }
+function fixMsg(kind, id, rid){
+  const m = findItem(kind, id, rid); if (!m || !canFix(m)) return alert('送ってから1分を過ぎたため、編集できません');
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">${kind === 'm' ? 'メッセージ' : 'コメント'}を編集</h3><div class="muted" style="font-size:12px" id="fixT">送ってから1分以内なら直せます</div>
+    <textarea id="fixIn" style="min-height:90px;margin-top:6px">${esc(m.text)}</textarea>
+    <div class="row" style="justify-content:space-between;margin-top:10px"><button class="mini palB" title="歯式を入れる" onclick="openPalKeep($('#fixIn'))"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button><span class="row"><button onclick="closeModal()">やめる</button><button class="primary" onclick="saveFix('${kind}','${id}','${rid || ''}')">保存</button></span></div>`;
+  openModal(); const t = $('#fixIn'); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+  clearInterval(window._fixI); window._fixI = setInterval(() => { const e = $('#fixT'); if (!e || !$('#modal').classList.contains('on')) return clearInterval(window._fixI); e.textContent = canFix(m) ? '送ってから1分以内なら直せます' : '1分を過ぎました（保存できません）'; }, 1000);
+}
+function saveFix(kind, id, rid){
+  const m = findItem(kind, id, rid), v = $('#fixIn').value.trim();
+  if (!m || !canFix(m)){ closeModal(); return alert('送ってから1分を過ぎたため、保存できませんでした'); }
+  if (!v) return alert('空にはできません（消すときは「削除」を使ってください）');
+  if (v !== m.text){ m.text = v; m.editedAt = now(); m.ts = m.ts; curCase().updated = now(); save(true); }
+  closeModal(); renderChat(); renderMain();
+}
+function delMsg(kind, id, rid){
+  const m = findItem(kind, id, rid); if (!m || !canFix(m)) return alert('送ってから1分を過ぎたため、削除できません');
+  if (!confirm(`この${kind === 'm' ? 'メッセージ' : 'コメント'}を削除しますか？`)) return;
+  m.deleted = true; m.text = ''; m.imgs = []; m.editedAt = now(); curCase().updated = now(); save(true); renderChat(); renderMain();
+}
+// 残り秒数の表示を更新し、1分を過ぎたらボタンを消す
+setInterval(() => {
+  if (!document.querySelector('.fixOps') || $('#modal').classList.contains('on')) return;
+  document.querySelectorAll('.fixOps').forEach(el => { const l = el.querySelector('.fixLeft'); if (l) l.textContent = ''; });
+  if (document.querySelector('#chatPane .fixOps')) renderChat();
+  const a = document.activeElement;
+  if (document.querySelector('#mainPane .fixOps') && !(a && $('#mainPane').contains(a) && /INPUT|TEXTAREA/.test(a.tagName))) { const y = $('#mainPane').scrollTop; renderMain(); $('#mainPane').scrollTop = y; }
+}, 5000);
+
+/* --- チャットへのリアクション（👍や顔文字で返す） --- */
+const RX = ['👍', '✅', '🙏'];
+const RX_KAO = [];
+const rxWho = k => k === 'sup' ? SUP_NAME : denName(k.slice(4));
+function rxBar(m){ return `<div class="rxBar" onclick="event.stopPropagation()">${RX.map(e => `<button onclick="toggleRx('${m.id}','${e}')">${e}</button>`).join('')}${RX_KAO.map(e => `<button class="kao" onclick="toggleRx('${m.id}','${e.replace(/'/g, "\\'")}')">${esc(e)}</button>`).join('')}</div>`; }
+function rxChips(m){
+  const r = m.reacts || {}, ks = Object.keys(r).filter(e => r[e].length); if (!ks.length) return '';
+  return `<div class="rxChips">${ks.map(e => `<button class="${r[e].includes(readKey()) ? 'mine' : ''}" title="${esc(r[e].map(rxWho).join('、'))}" ${isDir() ? 'disabled' : `onclick="toggleRx('${m.id}','${e.replace(/'/g, "\\'")}')"`}>${esc(e)}${r[e].length > 1 ? ` <b>${r[e].length}</b>` : ''}</button>`).join('')}</div>`;
+}
+function toggleRx(id, e){
+  if (isDir()) return; const c = curCase(), m = (S.msgs[c.id] || []).find(x => x.id === id); if (!m) return;
+  const r = m.reacts = m.reacts || {}, me = readKey(); r[e] = r[e] || [];
+  r[e] = r[e].includes(me) ? r[e].filter(x => x !== me) : [...r[e], me]; if (!r[e].length) delete r[e];
+  m.rxAt = now(); UI.rxOpen = null; save(true); renderChat();
+}
+document.addEventListener('click', () => { if (UI.rxOpen){ UI.rxOpen = null; renderChat(); } });
+
+/* --- 写真への書き込み（ペン・直線・矢印・丸・四角・文字） --- */
+let ANN = null;
+const ANN_COLS = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#ffffff', '#111827'];
+function annRep(rid, i){
+  const c = curCase(), r = c.reports.find(x => x.id === rid);
+  r.orig = r.orig || {}; r.ann = r.ann || {};
+  openAnn(r.orig[i] || r.photos[i], JSON.parse(JSON.stringify(r.ann[i] || [])), (out, shapes) => {
+    if (!r.orig[i]) r.orig[i] = r.photos[i];
+    if (!shapes.length){ r.photos[i] = r.orig[i]; delete r.orig[i]; delete r.ann[i]; if (r.annBy) delete r.annBy[i]; }
+    else { r.photos[i] = out; r.ann[i] = shapes; (r.annBy = r.annBy || {})[i] = {by:myName(), ts:now()}; addSys(c, `${myName()}が ${r.date.replace(/-/g, '/')} の経過写真に書き込みました`); }
+    c.updated = now(); save(true); renderMain(); renderChat();
+  });
+}
+function annRP(i){
+  window._rpOrig = window._rpOrig || {}; window._rpAnn = window._rpAnn || {};
+  openAnn(window._rpOrig[i] || RP[i], JSON.parse(JSON.stringify(window._rpAnn[i] || [])), (out, shapes) => { if (!window._rpOrig[i]) window._rpOrig[i] = RP[i]; RP[i] = shapes.length ? out : window._rpOrig[i]; window._rpAnn[i] = shapes; rpDraw(); });
+}
+function openAnn(src, shapes, onSave){
+  const im = new Image();
+  im.onload = () => {
+    ANN = {im, shapes, redo:[], tool:'pen', col:ANN_COLS[0], w:2, cur:null, onSave};
+    $('#modalIn').innerHTML = `<div class="ann" onclick="event.stopPropagation()">
+      <div class="annBar">
+        ${[['pen', '✎', 'ペン（手書き）'], ['line', '╱', '直線'], ['arrow', '➚', '矢印'], ['circle', '◯', '丸で囲む'], ['rect', '▭', '四角で囲む'], ['text', 'A', '文字（押した場所に入れる）']].map(([k, i, t]) => `<button class="tl ${k === 'pen' ? 'on' : ''}" data-t="${k}" title="${t}" onclick="annTool('${k}')">${i}</button>`).join('')}
+        <span class="sep"></span>${ANN_COLS.map((c, j) => `<button class="cl ${j ? '' : 'on'}" data-c="${c}" style="background:${c}" title="色" onclick="annCol('${c}')"></button>`).join('')}
+        <span class="sep"></span>${[[1, '細'], [2, '中'], [3.5, '太']].map(([w, t]) => `<button class="wd ${w === 2 ? 'on' : ''}" data-w="${w}" onclick="annW(${w})">${t}</button>`).join('')}
+        <span class="sep"></span><button onclick="annUndo()" title="ひとつ戻す（Ctrl+Z）">↶</button><button onclick="annRedo()" title="やり直す">↷</button><button onclick="if(confirm('書き込みを全部消しますか？')){ANN.shapes=[];annRender()}">全消し</button>
+        <span style="flex:1"></span><button onclick="closeAnn()">やめる</button><button class="primary" onclick="annSave()">保存</button></div>
+      <div class="annStage" id="annStage"><canvas id="annCv"></canvas></div>
+      <div class="annHint">ドラッグで描きます。文字は「A」を選んで写真を押すと入れられます。元の写真は残るので、あとから書き直したり全消しで元に戻したりできます。</div></div>`;
+    $('#modal').classList.add('on', 'lb', 'annM');
+    const cv = $('#annCv'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+    cv.addEventListener('pointerdown', annDown); cv.addEventListener('pointermove', annMove); cv.addEventListener('pointerup', annUp); cv.addEventListener('pointercancel', annUp);
+    annFit(); annRender();
+  };
+  anyURL(src).then(u => { im.src = u; });
+}
+function annFit(){ const cv = $('#annCv'), st = $('#annStage'); if (!cv || !st) return; const k = Math.min(st.clientWidth / cv.width, st.clientHeight / cv.height); cv.style.width = Math.floor(cv.width * k) + 'px'; cv.style.height = Math.floor(cv.height * k) + 'px'; }
+window.addEventListener('resize', () => { if (ANN) annFit(); });
+function annTool(t){ ANN.tool = t; document.querySelectorAll('.annBar .tl').forEach(b => b.classList.toggle('on', b.dataset.t === t)); }
+function annCol(c){ ANN.col = c; document.querySelectorAll('.annBar .cl').forEach(b => b.classList.toggle('on', b.dataset.c === c)); }
+function annW(w){ ANN.w = w; document.querySelectorAll('.annBar .wd').forEach(b => b.classList.toggle('on', +b.dataset.w === w)); }
+function annPt(e){ const cv = $('#annCv'), r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; }
+const annBase = () => Math.max(ANN.im.naturalWidth, ANN.im.naturalHeight) / 260;
+function annDown(e){
+  e.preventDefault(); const p = annPt(e);
+  if (ANN.tool === 'text'){ ANN.txtAt = {p, x:e.clientX, y:e.clientY}; return; }
+  e.target.setPointerCapture(e.pointerId);
+  ANN.cur = {t:ANN.tool, c:ANN.col, w:ANN.w * annBase(), a:p, b:p, pts:[p]};
+}
+function annMove(e){ if (!ANN || !ANN.cur) return; const p = annPt(e); if (ANN.cur.t === 'pen') ANN.cur.pts.push(p); ANN.cur.b = p; annRender(); }
+function annUp(e){ if (ANN && ANN.txtAt && e && e.type === 'pointerup'){ const t = ANN.txtAt; ANN.txtAt = null; setTimeout(() => annText(t.p, {clientX:t.x, clientY:t.y}), 30); return; } if (!ANN || !ANN.cur) return; const s_ = ANN.cur; ANN.cur = null; const d = Math.hypot(s_.b[0] - s_.a[0], s_.b[1] - s_.a[1]); if (s_.t === 'pen' ? s_.pts.length > 1 : d > 3){ ANN.shapes.push(s_); ANN.redo = []; } annRender(); }
+function annText(p, e){
+  const st = $('#annStage'), r = st.getBoundingClientRect(), box = document.createElement('input');
+  box.className = 'annTxt'; box.placeholder = '文字を入れてEnter'; box.style.left = (e.clientX - r.left) + 'px'; box.style.top = (e.clientY - r.top - 16) + 'px'; box.style.color = ANN.col === '#ffffff' ? '#111' : ANN.col;
+  st.appendChild(box); setTimeout(() => box.focus(), 0);
+  let fin = false;
+  const done = ok => { if (fin) return; fin = true; const v = box.value.trim(); box.remove(); if (ok && v){ ANN.shapes.push({t:'text', c:ANN.col, w:ANN.w * annBase(), a:p, s:v}); ANN.redo = []; annRender(); } };
+  box.onkeydown = ev => { if (ev.key === 'Enter' && !ev.isComposing){ ev.preventDefault(); done(true); } if (ev.key === 'Escape'){ ev.stopPropagation(); done(false); } };
+  box.onblur = () => done(true);
+}
+function annDraw(g, s_){
+  g.strokeStyle = g.fillStyle = s_.c; g.lineWidth = s_.w; g.lineCap = g.lineJoin = 'round';
+  const [x0, y0] = s_.a, [x1, y1] = s_.b || s_.a;
+  g.beginPath();
+  if (s_.t === 'pen'){ s_.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
+  else if (s_.t === 'line' || s_.t === 'arrow'){ g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    if (s_.t === 'arrow'){ const a = Math.atan2(y1 - y0, x1 - x0), h = s_.w * 4.5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - h * Math.cos(a - .45), y1 - h * Math.sin(a - .45)); g.lineTo(x1 - h * Math.cos(a + .45), y1 - h * Math.sin(a + .45)); g.closePath(); g.fill(); } }
+  else if (s_.t === 'circle'){ g.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2); g.stroke(); }
+  else if (s_.t === 'rect'){ g.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); }
+  else if (s_.t === 'text'){ const fs = Math.max(14, s_.w * 7); g.font = `bold ${fs}px "Hiragino Sans","Noto Sans JP",sans-serif`; g.textBaseline = 'middle';
+    g.lineWidth = fs / 6; g.strokeStyle = s_.c === '#111827' || s_.c === '#3b82f6' ? 'rgba(255,255,255,.9)' : 'rgba(0,0,0,.65)'; g.strokeText(s_.s, x0, y0); g.fillStyle = s_.c; g.fillText(s_.s, x0, y0); }
+}
+function annRender(){ const cv = $('#annCv'); if (!cv) return; const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(ANN.im, 0, 0); ANN.shapes.forEach(x => annDraw(g, x)); if (ANN.cur) annDraw(g, ANN.cur); }
+function annUndo(){ if (ANN.shapes.length){ ANN.redo.push(ANN.shapes.pop()); annRender(); } }
+function annRedo(){ if (ANN.redo.length){ ANN.shapes.push(ANN.redo.pop()); annRender(); } }
+function annSave(){ annRender(); const out = $('#annCv').toDataURL('image/jpeg', .9), cb = ANN.onSave, sh = ANN.shapes; closeAnn(); cb(out, sh); }
+function closeAnn(){ ANN = null; $('#modal').classList.remove('annM'); closeModal(); }
+document.addEventListener('keydown', e => { if (!ANN || /INPUT/.test((document.activeElement || {}).tagName || '')) return; if ((e.ctrlKey || e.metaKey) && e.key === 'z'){ e.preventDefault(); e.shiftKey ? annRedo() : annUndo(); } });
+
+/* --- モーダル --- */
+function openModal(){ $('#modal').classList.add('on'); $('#modal').classList.remove('lb'); }
+function closeModal(){ $('#modal').classList.remove('on', 'lb'); GAL = null; }
+/* 写真を押すとギャラリー表示：押した写真が大きく、下に同じ場所の他の写真が横に並ぶ */
+let GAL = null;
+function galCap(img){
+  const sl = img.closest('.slot'); if (sl && sl.dataset.cap) return sl.dataset.cap; if (sl){ const cp = sl.querySelector('.cap'); if (cp) return cp.textContent; const ex = sl.parentNode.querySelector('.exCap, .exCapV'); return ex ? (ex.value || ex.textContent || 'その他の写真') : ''; }
+  const ps = img.closest('.pStrip > div'); if (ps) return [...ps.querySelectorAll('b, span')].map(x => x.textContent).join(' ');
+  const rep = img.closest('.rep'); if (rep){ const t = rep.querySelector('.rt'); return '経過 ' + (t ? t.textContent : ''); }
+  const at = img.closest('.att1'); if (at){ const t = at.querySelector('.attMeta b, .attMeta input'); return t ? (t.value || t.textContent) : ''; }
+  const msg = img.closest('.msg'); if (msg){ const w = msg.querySelector('.who'); return 'チャット ' + (w ? w.textContent.split('既読')[0] : ''); }
+  return '';
+}
+function lightbox(src){
+  src = unref(src);
+  const ev = window.event, t = ev && ev.target && ev.target.closest ? ev.target : null;
+  let scope = t && (t.closest('#msgs') || t.closest('#tabBody') || t.closest('#mainPane')), items = [];
+  if (scope){ const seen = new Set(); scope.querySelectorAll('img').forEach(im => { const s_ = im.dataset.f || im.getAttribute('src'); if (!s_ || seen.has(s_) || im.closest('.pend')) return; seen.add(s_); items.push({src:s_, cap:galCap(im)}); }); }
+  if (!items.some(x => x.src === src)) items.unshift({src, cap:t ? galCap(t) : ''});
+  GAL = {items, i:Math.max(0, items.findIndex(x => x.src === src))}; drawGal();
+  $('#modal').classList.add('on', 'lb');
+}
+function drawGal(){
+  const G = GAL, it = G.items[G.i];
+  $('#modalIn').innerHTML = `<div class="gal" onclick="event.stopPropagation()">
+      <div class="galTop"><span class="galCap">${esc(it.cap || '')}</span><span class="galN">${G.i + 1} / ${G.items.length}</span><button class="galX" onclick="closeModal()" title="閉じる（Esc）">×</button></div>
+      <div class="galMain">${G.items.length > 1 ? `<button class="galNav l" ${G.i ? '' : 'disabled'} onclick="galGo(-1)">‹</button>` : ''}<img src="${it.src}" alt="">${G.items.length > 1 ? `<button class="galNav r" ${G.i < G.items.length - 1 ? '' : 'disabled'} onclick="galGo(1)">›</button>` : ''}</div>
+      ${G.items.length > 1 ? `<div class="galStrip" id="galStrip">${G.items.map((x, j) => `<div class="${j === G.i ? 'on' : ''}" onclick="GAL.i=${j};drawGal()" title="${esc(x.cap || '')}"><img src="${x.src}" alt=""><span>${esc(x.cap || '')}</span></div>`).join('')}</div>` : ''}</div>`;
+  const on = document.querySelector('#galStrip .on'); if (on) on.scrollIntoView({block:'nearest', inline:'center'});
+}
+function galGo(d){ if (!GAL) return; GAL.i = Math.min(GAL.items.length - 1, Math.max(0, GAL.i + d)); drawGal(); }
+document.addEventListener('keydown', e => { if (!GAL || !$('#modal').classList.contains('lb')) return; if (e.key === 'ArrowLeft') galGo(-1); if (e.key === 'ArrowRight') galGo(1); });
+// スマホ：左右にスワイプで前後の写真
+document.addEventListener('touchstart', e => { if (GAL && e.target.closest && e.target.closest('.galMain')) GAL.tx = e.touches[0].clientX; }, {passive:true});
+document.addEventListener('touchend', e => { if (GAL && GAL.tx != null){ const dx = e.changedTouches[0].clientX - GAL.tx; GAL.tx = null; if (Math.abs(dx) > 50) galGo(dx < 0 ? 1 : -1); } }, {passive:true});
+document.addEventListener('keydown', e => { if (e.key === 'Escape'){ if (ANN){ if (confirm('書き込みを保存せずに閉じますか？')) closeAnn(); return; } closeModal(); } });
+
+/* ====== 起動は core.js（ログイン → 医院 → 合言葉 → 同期） ====== */
+function printNow(b){ const v = document.getElementById('printView') || document.body; b.disabled = true; imagesReady(v).then(() => { b.disabled = false; window.print(); }); }
+</script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="mock.js"></script>
+<script type="module" src="fb.js"></script>
+</body>
+</html>

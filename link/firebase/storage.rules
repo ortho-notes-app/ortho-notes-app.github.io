@@ -1,0 +1,22 @@
+rules_version = '2';
+// Ortho Notes Link：Storage（写真・PDF）のセキュリティルール
+// ファイルはすべて端末で暗号化済み。医院のメンバーだけが読み書きでき、上書き・削除はできない。
+service firebase.storage {
+  match /b/{bucket}/o {
+    function memberDoc(cid) { return /databases/(default)/documents/clinics/$(cid)/members/$(request.auth.uid); }
+    function isMember(cid) { return request.auth != null && firestore.exists(memberDoc(cid)); }
+    function role(cid) { return firestore.get(memberDoc(cid)).data.role; }
+
+    match /clinics/{cid}/files/{caseId}/{fid} {
+      allow read: if isMember(cid)
+                  && (role(cid) in ['sup', 'dir']
+                      || firestore.get(/databases/(default)/documents/clinics/$(cid)/cases/$(caseId)).data.den == request.auth.uid);
+      allow create: if isMember(cid) && role(cid) in ['sup', 'den']
+                    && request.resource.size < 20 * 1024 * 1024;
+      allow update, delete: if false;
+    }
+    match /{all=**} {
+      allow read, write: if false;
+    }
+  }
+}
