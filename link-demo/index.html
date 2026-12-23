@@ -128,6 +128,8 @@ button.warnBtn{background:#d97706;border-color:#d97706}
 .pt.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .palPrev{margin-top:10px;padding:10px;background:#f8fafc;border-radius:8px;min-height:46px;display:flex;align-items:center;font-size:16px}
 .palPrev .pal{font-size:16px}
+.chip{border-radius:999px;padding:5px 14px;font-size:13px;background:#fff;border:1px solid #cbd5e1;color:#334155}.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.applRow{gap:4px;margin-top:6px;align-items:center;flex-wrap:nowrap}.applRow .chip{flex:none;width:132px;padding:5px 6px}.applRow input{flex:1;min-width:0}.applRow .par{color:#64748b}
 .dxLab{display:flex;align-items:center;gap:6px}.dxLab .palB{padding:2px 6px}.dxPv{font-size:12.5px;margin:3px 0 2px;min-height:0}
 .palB{font-size:12px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;color:#334155}
 @media (max-width:600px){.pt{width:26px;height:30px;font-size:12px}.palPick .lab{display:none}}
@@ -984,12 +986,27 @@ function sendAsk(){
 const TOOTH_ICO = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg>';
 const dxPvHtml = v => /⟦|\[\[P:/.test(v || '') ? '<span class="muted">表示：</span>' + rich(v) : '';
 function dxPv(k, v){ const el = document.getElementById('dxpv_' + k); if (el) el.innerHTML = dxPvHtml(v); }
+
+/* 使用する装置：Ortho Notesの治療方針と同じ選択肢（押すと選択／もう一度で解除、かっこ内は自由記載） */
+const APPL = ['MBA', 'アライナー', 'TAD', 'LA', 'TPA'];
+const APPL_TXT = [['hg', 'ヘッドギア'], ['child', '小児用矯正装置'], ['other', 'その他']];
+function applText(d){ const s = d.applSel || {}, t = d.applTxt || {}; return APPL.filter(a => s[a]).concat(APPL_TXT.filter(([k]) => s[k]).map(([k, l]) => k === 'other' ? (t[k] || 'その他') : l + (t[k] ? `（${t[k]}）` : ''))).join('、'); }
+function applEditor(d){
+  if (!d.applSel && (d.appliance || '').trim()){ d.applSel = {other:true}; d.applTxt = {other:d.appliance}; }   // 以前の自由記載はその他へ
+  const s = d.applSel || {}, t = d.applTxt || {};
+  return `<label class="dxLab">使用する装置 <span class="muted" style="font-size:11.5px;font-weight:400">押すと選択（もう一度で解除）。かっこ内は自由に書けます</span></label>
+    <div class="row" style="flex-wrap:wrap;gap:6px">${APPL.map(a => `<button class="chip ${s[a] ? 'on' : ''}" onclick="toggleAppl('${a}')">${a}</button>`).join('')}</div>
+    ${APPL_TXT.map(([k, l]) => `<div class="row applRow"><button class="chip ${s[k] ? 'on' : ''}" onclick="toggleAppl('${k}')">${l}</button><span class="par">（</span><input id="appl_${k}" value="${esc(t[k] || '')}" placeholder="${k === 'hg' ? '例：ハイプル' : k === 'child' ? '例：拡大床、FKO' : '例：リンガルアーチ、QH'}" oninput="setApplTxt('${k}',this.value,this)"><span class="par">）</span></div>`).join('')}`;
+}
+function applSave(c){ const d = c.dx; d.appliance = applText(d); setDx('appliance', d.appliance); }
+function toggleAppl(k){ const c = curCase(); c.dx = c.dx || {}; const d = c.dx; d.applSel = Object.assign({}, d.applSel); d.applSel[k] = !d.applSel[k]; applSave(c); const y = $('#mainPane').scrollTop; renderMain(); $('#mainPane').scrollTop = y; }
+function setApplTxt(k, v, el){ const c = curCase(); c.dx = c.dx || {}; const d = c.dx; d.applTxt = Object.assign({}, d.applTxt, {[k]:v}); d.applSel = Object.assign({}, d.applSel); if (v.trim() && !d.applSel[k]){ d.applSel[k] = true; el.previousElementSibling.previousElementSibling.classList.add('on'); } applSave(c); }
 const DX_FIELDS = [['name', '診断名', 0], ['problems', '問題点', 1], ['extraction', '抜歯の要否・部位', 0], ['plan1', '治療方針 第1案', 1], ['plan2', '治療方針 第2案', 1], ['appliance', '使用する装置', 0], ['period', '治療期間の目安', 0], ['notes', '先生への指導・注意点', 1]];
 function tabDx(c){
   const d = c.dx || {};
   if (isSup()){
     return `<div class="card"><h3>診断・治療方針</h3><div class="muted" style="margin-bottom:4px">本番版では、Ortho Notesで作った診断のまとめ・治療方針・説明資料がここにそのまま入ります（デモでは手入力）。</div>
-      ${DX_FIELDS.map(([k, n, ta]) => `<label class="dxLab">${esc(n)} <button class="mini palB" title="歯式を入れる" onclick="openPal($('#dx_${k}'))">${TOOTH_ICO}</button></label>${ta ? `<textarea id="dx_${k}" oninput="setDx('${k}',this.value);dxPv('${k}',this.value)">${esc(d[k] || '')}</textarea>` : `<input id="dx_${k}" value="${esc(d[k] || '')}" oninput="setDx('${k}',this.value);dxPv('${k}',this.value)">`}<div class="dxPv" id="dxpv_${k}">${dxPvHtml(d[k])}</div>`).join('')}
+      ${DX_FIELDS.map(([k, n, ta]) => k === 'appliance' ? applEditor(d) : `<label class="dxLab">${esc(n)} <button class="mini palB" title="歯式を入れる" onclick="openPal($('#dx_${k}'))">${TOOTH_ICO}</button></label>${ta ? `<textarea id="dx_${k}" oninput="setDx('${k}',this.value);dxPv('${k}',this.value)">${esc(d[k] || '')}</textarea>` : `<input id="dx_${k}" value="${esc(d[k] || '')}" oninput="setDx('${k}',this.value);dxPv('${k}',this.value)">`}<div class="dxPv" id="dxpv_${k}">${dxPvHtml(d[k])}</div>`).join('')}
       <div class="grpT" style="margin-top:16px">ポリゴン分析・資料の添付</div>
       <div class="muted" style="font-size:12.5px">Ortho Notesのポリゴン図（画像）や説明資料（PDF）などを添付できます。「共有」を押すと先生の画面に出ます。</div>
       ${attList(d.att || [], true)}
@@ -1525,7 +1542,7 @@ function seed(){
   const allPhotos = () => Object.fromEntries(PHOTO_GROUPS.flatMap(g => g.items).filter(i => i[2]).map(([k, n]) => [k, mk(k, n)]));
   const c1 = {id:'demo1', dentist:'tanaka', status:'shared', info:{name:'青木 さくら', pid:'T-0123', age:'24', sex:'女性', cc:'前歯のガタガタが気になる', history:'特記事項なし', habits:'口呼吸の傾向', question:'非抜歯で並べられるか、抜歯が必要か相談したいです。'},
     photos:allPhotos(), dx:{}, reports:[], requests:[], created:t - 9 * 864e5, submittedAt:t - 8 * 864e5, updated:t - 3600e3};
-  c1.dx = {name:'叢生を伴うAngle I級不正咬合', problems:'上下顎前歯部叢生\n上顎正中 右へ1mm偏位', extraction:'上下顎左右第一小臼歯の抜歯を推奨', plan1:'上下4番抜歯、マルチブラケット装置\n最大固定（TAD併用）で前歯部を後方移動', plan2:'非抜歯、IPR＋側方拡大\n口元の突出感が残る可能性あり', appliance:'マルチブラケット装置、TAD', period:'約2年6か月（保定期間を除く）', notes:'初回は.014 NiTiでレベリング開始。抜歯は装置装着後でも可。TAD埋入時は一度ご相談ください。'};
+  c1.dx = {name:'叢生を伴うAngle I級不正咬合', problems:'上下顎前歯部叢生\n上顎正中 右へ1mm偏位', extraction:'上下顎左右第一小臼歯の抜歯を推奨', plan1:'上下4番抜歯、マルチブラケット装置\n最大固定（TAD併用）で前歯部を後方移動', plan2:'非抜歯、IPR＋側方拡大\n口元の突出感が残る可能性あり', appliance:'MBA、TAD', applSel:{MBA:true, TAD:true}, period:'約2年6か月（保定期間を除く）', notes:'初回は.014 NiTiでレベリング開始。抜歯は装置装着後でも可。TAD埋入時は一度ご相談ください。'};
   c1.dx.shared = Object.assign({}, c1.dx); c1.dx.sharedAt = t - 3600e3;
   const c2 = {id:'demo2', dentist:'tanaka', status:'draft', info:{name:'石川 そうた', pid:'T-0456', age:'11', sex:'男性', cc:'受け口', question:''}, photos:{fF:mk('fF', '正面'), iF:mk('iF', '正面'), iR:mk('iR', '右側方')}, dx:{}, reports:[], requests:[], created:t - 864e5, updated:t - 600e3};
   const c3 = {id:'demo3', dentist:'suzuki', status:'submitted', info:{name:'上野 ゆい', pid:'S-0789', age:'32', sex:'女性', cc:'出っ歯が気になる', history:'喘息（吸入薬）', habits:'', question:'アライナーでの対応が可能か知りたいです。'},
@@ -1534,7 +1551,7 @@ function seed(){
   const D = n => new Date(t - n * 864e5).toISOString().slice(0, 10), T = n => t - n * 864e5;
   const c4 = {id:'demo4', dentist:'tanaka', status:'treating', phase:'AR中', info:{name:'木村 あおい', pid:'T-0088', age:'19', sex:'女性', cc:'八重歯と口元の突出', history:'特記事項なし', habits:'', question:'抜歯症例の進め方を相談したいです。'},
     photos:Object.assign(allPhotos(), {iF:fakeIo({t:'初診'}, 1)}), dx:{}, requests:[], created:T(250), submittedAt:T(245), updated:T(2), treatStartDate:D(215)};
-  c4.dx = {name:'上下顎前突を伴う叢生（Angle I級）', problems:'上顎犬歯低位唇側転位\n上下顎前歯の唇側傾斜', extraction:'上下顎左右第一小臼歯', plan1:'上下4番抜歯、マルチブラケット装置、TADで最大固定', plan2:'', appliance:'マルチブラケット装置、TAD', period:'約2年', notes:'犬歯の牽引は軽い力で。TAD埋入前に一度相談してください。'};
+  c4.dx = {name:'上下顎前突を伴う叢生（Angle I級）', problems:'上顎犬歯低位唇側転位\n上下顎前歯の唇側傾斜', extraction:'上下顎左右第一小臼歯', plan1:'上下4番抜歯、マルチブラケット装置、TADで最大固定', plan2:'', appliance:'MBA、TAD', applSel:{MBA:true, TAD:true}, period:'約2年', notes:'犬歯の牽引は軽い力で。TAD埋入前に一度相談してください。'};
   c4.dx.shared = Object.assign({}, c4.dx); c4.dx.sharedAt = T(238);
   c4.reports = [
     {id:'r1', date:D(215), wireU:'.014 NiTi', wireL:'.014 NiTi', text:'上下装置装着。4番は抜歯済み。', photos:[fakeIo({t:'装置装着', b:1}, .95)], ts:T(215), comments:[{id:'k1', role:'sup', name:SUP_NAME, text:'きれいに付いています。3番はブラケットだけ付けて、まだワイヤーには入れなくてOKです。', ts:T(214)}]},
