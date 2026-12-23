@@ -251,6 +251,12 @@ header .bell .bn{position:absolute;top:-5px;right:-6px;background:#ef4444;color:
 .gWrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.gSvg{width:220px;height:170px;background:#f8fafc;border-radius:10px;flex:none}
 .gTips{margin:0;padding-left:18px;line-height:1.9;font-size:14px;flex:1;min-width:200px}
 .gLink{font-size:10.5px;color:var(--accent);text-decoration:underline}
+.stBig{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.stBig div{border:1px solid #cbd5e1;border-radius:8px;padding:10px;text-align:center}.stBig b{display:block;font-size:26px;color:var(--navy)}.stBig span{font-size:11px;color:#475569}
+.stH{font-size:13px;margin:14px 0 4px;color:var(--navy)}
+.stBars{display:flex;align-items:flex-end;gap:6px;height:130px;border-bottom:1px solid #94a3b8;padding:0 4px}
+.stBars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.stBars i{display:block;width:70%;max-width:36px;background:#3b5bdb;border-radius:3px 3px 0 0;min-height:1px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.stBars .n{font-size:10.5px;color:#334155}.stBars .m{font-size:10px;color:#64748b;margin-top:2px;position:relative;top:16px;white-space:nowrap}
 /* chat */
 .chat{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
 .chat .chd{padding:12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--navy);text-align:center}
@@ -496,7 +502,7 @@ function mBack(){ if (UI.tab === 'chat'){ UI.tab = UI.prevTab || 'data'; } else 
 function mMenu(){
   $('#modalIn').innerHTML = `<div class="mSheet"><h3 style="margin-top:0">役を切り替える（デモ）</h3>
     ${[...DENTISTS.map(d => ['den:' + d.id, d.name + '役']), ['sup', '監修医役'], ['dir', '院長役']].map(([r, t]) => `<button class="rl ${ROLE === r ? 'on' : ''}" onclick="closeModal();setRole('${r}')">${esc(t)}</button>`).join('')}
-    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">${isDir() ? '' : `<button onclick="closeModal();openNotifSettings()">⚙ 通知の設定</button>`}<button onclick="closeModal();resetDemo()">初期状態に戻す</button><button onclick="closeModal()">閉じる</button></div></div>`;
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">${seeAll() ? `<button onclick="closeModal();openStats()">📊 新規相談の件数</button><button onclick="closeModal();openRecord(null)">📄 月次の指導記録</button>` : ''}${isDir() ? '' : `<button onclick="closeModal();openNotifSettings()">⚙ 通知の設定</button>`}<button onclick="closeModal();resetDemo()">初期状態に戻す</button><button onclick="closeModal()">閉じる</button></div></div>`;
   openModal();
 }
 function renderPanes(){
@@ -1184,7 +1190,6 @@ async function setDeskNotif(v){
 function recEntries(c, from, to){
   const in_ = t => (!from || t >= from) && (!to || t < to), out = [];
   // チャットで話した内容は入れない（提出・方針共有・ステータス変更などの出来事だけ残す）
-  (S.msgs[c.id] || []).forEach(m => { if (m.role === 'sys' && in_(m.ts) && !/の経過にコメントしました$/.test(m.text)) out.push({ts:m.ts, kind:'sys', who:'', text:m.text}); });
   (c.reports || []).forEach(r => { if (in_(r.ts || 0)) out.push({ts:r.ts || 0, kind:'rep', who:denName(c.dentist), text:`経過報告（${r.date.replace(/-/g, '/')}）${r.wireU || r.wireL ? ` 上 ${r.wireU || '—'} ／ 下 ${r.wireL || '—'}` : ''}\n${r.text || ''}`, imgs:r.photos.length});
     (r.comments || []).forEach(x => { if (in_(x.ts) && !x.deleted) out.push({ts:x.ts, kind:x.role === 'sup' ? 'guide' : 'cmt', who:x.name, text:`（${r.date.replace(/-/g, '/')}の経過へ）${x.text}`}); }); });
   return out.sort((a, b) => a.ts - b.ts);
@@ -1192,7 +1197,7 @@ function recEntries(c, from, to){
 function recCaseHtml(c, from, to){
   const d = (c.dx || {}).shared, ent = recEntries(c, from, to), guide = ent.filter(e => e.kind === 'guide').length;
   return `<section class="rc"><h2>${esc(pname(c))}<span>${esc(denName(c.dentist))}・${esc(phaseText(c))}${c.treatStartDate ? `・治療開始 ${esc(c.treatStartDate.replace(/-/g, '/'))}（${treatMonths(c).toFixed(1)}か月）` : ''}</span></h2>
-    <table class="rkv"><tr><th>年齢・性別</th><td>${esc(c.info.age || '')}歳 ${esc(c.info.sex || '')}</td><th>提出日</th><td>${c.submittedAt ? fmtD(c.submittedAt) : '—'}</td></tr><tr><th>主訴</th><td colspan="3">${esc(c.info.cc || '')}</td></tr></table>
+    <table class="rkv"><tr><th>年齢・性別</th><td>${esc(c.info.age || '')}歳 ${esc(c.info.sex || '')}</td><th>提出日</th><td>${c.submittedAt ? fmtD(c.submittedAt) : '—'}</td></tr><tr><th>主訴</th><td colspan="3">${esc(c.info.cc || '')}</td></tr><tr><th>方針の共有</th><td>${c.dx && c.dx.sharedAt ? fmtD(c.dx.sharedAt) : '—'}</td><th>治療開始</th><td>${c.treatStartDate ? esc(c.treatStartDate.replace(/-/g, '/')) : '—'}</td></tr></table>
     ${d ? `<h3>診断・治療方針（${fmtD(c.dx.sharedAt)} 共有）</h3><table class="rkv">${DX_FIELDS.filter(([k]) => (d[k] || '').trim()).map(([k, n]) => `<tr><th>${esc(n)}</th><td colspan="3">${rich(d[k]).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>` : ''}
     <h3>経過と指導の記録（${ent.length}件・うち監修医の指導 ${guide}件）<small class="rnote">チャットの内容は含みません</small></h3>
     ${ent.length ? `<table class="rlog">${ent.map(e => `<tr class="${e.kind}"><td class="t">${fmtD(e.ts)}<br>${fmtT(e.ts).split(' ').pop()}</td><td class="w">${esc(e.who) || '—'}</td><td>${rich(e.text).replace(/\n/g, '<br>')}${e.imgs ? `<span class="ri">［写真${e.imgs}枚］</span>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">この期間の記録はありません。</p>'}</section>`;
@@ -1268,10 +1273,42 @@ function drawDoc(){
     ${pages.map(pg => `<div class="pvPage docPg">${pg}</div>`).join('')}`;
 }
 
+/* --- 新規相談の件数（期間を指定・PDF） --- */
+let STAT = null;
+const ymdOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function openStats(){ const t = new Date(); STAT = {from:ymdOf(new Date(t.getFullYear(), t.getMonth(), 1)), to:ymdOf(t), den:''}; drawStats(); }
+function statRange(k){ const t = new Date(), y = t.getFullYear(), m = t.getMonth();
+  const r = {thisM:[new Date(y, m, 1), t], lastM:[new Date(y, m - 1, 1), new Date(y, m, 0)], last3:[new Date(y, m - 2, 1), t], thisY:[new Date(y, 0, 1), t], all:[new Date(Math.min(t.getTime(), ...S.cases.filter(c => c.submittedAt).map(c => c.submittedAt))), t]}[k];
+  STAT.from = ymdOf(r[0]); STAT.to = ymdOf(r[1]); drawStats(); }
+function drawStats(){
+  if (STAT.from > STAT.to){ const t = STAT.from; STAT.from = STAT.to; STAT.to = t; }
+  const from = new Date(STAT.from + 'T00:00:00').getTime(), to = new Date(STAT.to + 'T00:00:00').getTime() + 864e5;
+  const all = S.cases.filter(c => c.submittedAt && c.submittedAt >= from && c.submittedAt < to && (!STAT.den || c.dentist === STAT.den)).sort((a, b) => a.submittedAt - b.submittedAt);
+  const byDen = DENTISTS.map(d => ({d, n:all.filter(c => c.dentist === d.id).length})).filter(x => !STAT.den || x.d.id === STAT.den);
+  const months = []; { const a = new Date(STAT.from + 'T00:00:00'), b = new Date(STAT.to + 'T00:00:00'); let cur = new Date(a.getFullYear(), a.getMonth(), 1); while (cur <= b && months.length < 600){ months.push(cur); cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1); } }
+  const byYear = months.length > 24;
+  if (byYear){ const ys = [...new Set(months.map(mm => mm.getFullYear()))]; months.length = 0; ys.forEach(y => months.push(new Date(y, 0, 1))); }
+  const mCount = months.map(mm => ({mm, n:all.filter(c => { const d = new Date(c.submittedAt); return d.getFullYear() === mm.getFullYear() && (byYear || d.getMonth() === mm.getMonth()); }).length}));
+  const maxN = Math.max(1, ...mCount.map(x => x.n)), treated = all.filter(c => c.treatStartDate).length;
+  let pv = $('#printView'); if (!pv){ pv = document.createElement('div'); pv.id = 'printView'; document.body.appendChild(pv); }
+  const per = `${STAT.from.replace(/-/g, '/')} 〜 ${STAT.to.replace(/-/g, '/')}`;
+  pv.innerHTML = `<div class="pvBar noprint" style="flex-wrap:wrap"><b>新規相談の件数</b>
+      <input type="date" value="${STAT.from}" onchange="STAT.from=this.value;drawStats()" style="width:auto"> 〜 <input type="date" value="${STAT.to}" onchange="STAT.to=this.value;drawStats()" style="width:auto">
+      ${[['thisM', '今月'], ['lastM', '先月'], ['last3', '直近3か月'], ['thisY', '今年'], ['all', '全期間']].map(([k, t]) => `<button class="mini" onclick="statRange('${k}')">${t}</button>`).join('')}
+      <select style="width:auto" onchange="STAT.den=this.value;drawStats()"><option value="">すべての先生</option>${DENTISTS.map(d => `<option value="${d.id}" ${STAT.den === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
+      <span style="flex:1"></span><button class="primary" onclick="window.print()">印刷・PDFで保存</button><button onclick="$('#printView').remove()">閉じる</button></div>
+    <div class="pvPage"><div class="rh"><div><div class="rt1">新規相談の件数</div><div class="muted">期間：${per}${STAT.den ? '　' + esc(denName(STAT.den)) : ''}　作成：${esc(myName())}　${fmtD(Date.now())}</div></div><div class="rlogo">Ortho Notes Link</div></div>
+      <div class="stBig"><div><b>${all.length}</b><span>新規相談（提出された症例）</span></div><div><b>${treated}</b><span>そのうち治療を開始</span></div><div><b>${all.length ? Math.round(treated / all.length * 100) : 0}%</b><span>治療開始の割合</span></div></div>
+      <h3 class="stH">先生ごと</h3><table class="rsum"><tr><th>先生</th><th>新規相談</th><th>治療開始</th></tr>${byDen.map(x => `<tr><td>${esc(x.d.name)}</td><td>${x.n}件</td><td>${all.filter(c => c.dentist === x.d.id && c.treatStartDate).length}件</td></tr>`).join('')}<tr><th>合計</th><th>${all.length}件</th><th>${treated}件</th></tr></table>
+      ${mCount.length > 1 ? `<h3 class="stH">${byYear ? '年ごと' : '月ごと'}</h3><div class="stBars">${mCount.map(x => `<div><span class="n">${x.n}</span><i style="height:${x.n / maxN * 100}%"></i><span class="m">${byYear ? x.mm.getFullYear() + '年' : (x.mm.getFullYear() % 100) + '/' + (x.mm.getMonth() + 1)}</span></div>`).join('')}</div>` : ''}
+      <h3 class="stH">症例の一覧</h3>${all.length ? `<table class="rsum"><tr><th>提出日</th><th>患者</th><th>先生</th><th>主訴</th><th>現在</th></tr>${all.map(c => `<tr><td>${fmtD(c.submittedAt)}</td><td>${esc(pname(c))}</td><td>${esc(denName(c.dentist))}</td><td>${esc((c.info.cc || '').slice(0, 30))}</td><td>${c.status === 'draft' ? '下書き' : esc(phaseText(c))}${c.archived ? '（アーカイブ）' : ''}</td></tr>`).join('')}</table>` : '<p class="muted">この期間の新規相談はありません。</p>'}
+      <p class="muted" style="font-size:11px;margin-top:10px">※ 先生が「監修医に提出する」を押した日で数えています（下書きは含みません）。</p></div>`;
+}
+
 /* --- ダッシュボード（監修医・院長：症例を選んでいないとき） --- */
 function dashboard(){
   const cs_ = visibleCases(), cnt = p => cs_.filter(c => phaseOf(c) === p && c.status !== 'draft').length;
-  return `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0;border:none;padding:0">${isDir() ? '院長用の一覧（閲覧のみ）' : '全体の状況'}</h3><button onclick="openRecord(null)">📄 月次の指導記録</button></div>
+  return `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0;border:none;padding:0">${isDir() ? '院長用の一覧（閲覧のみ）' : '全体の状況'}</h3><span class="row"><button onclick="openStats()">📊 新規相談の件数</button><button onclick="openRecord(null)">📄 月次の指導記録</button></span></div>
       <div class="dashChips">${PHASES.map(p => `<div><b>${cnt(p)}</b><span>${p === 'その他' ? 'その他' : p}</span></div>`).join('')}</div></div>
     <div class="card"><table class="dashTab"><tr><th>患者</th><th>担当</th><th>ステータス</th><th>治療開始から</th><th>最近の動き</th></tr>
       ${cs_.map(c => { const last = Math.max(c.updated || 0, ...(S.msgs[c.id] || []).map(m => m.ts)); return `<tr onclick="openCase('${c.id}')"><td><b>${esc(pname(c))}</b>${c.info.pid ? `<small class="pidS">${esc(c.info.pid)}</small>` : ''}</td><td>${esc(denName(c.dentist))}</td><td>${c.status === 'draft' ? '下書き' : esc(phaseText(c))}${c.status === 'needmore' ? '（追加資料待ち）' : ''}</td><td>${c.treatStartDate ? treatMonths(c).toFixed(1) + 'か月' : '—'}</td><td>${fmtT(last)}</td></tr>`; }).join('')}</table></div>`;
