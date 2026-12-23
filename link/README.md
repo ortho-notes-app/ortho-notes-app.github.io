@@ -35,7 +35,7 @@ URL: https://ortho-notes-app.github.io/link/ （デモは /link-demo/、デー�
 - ログイン：Google＋メールリンク（パスワードなし）
 - 3Dスキャン（STL）は扱わない。終わった症例は削除せず保管し続ける
 - 無料枠に収めるため、写真は端末で縮小（長辺1600px程度）してから保存
-- 新しい医院を作れるのは `firestore.rules` の `__OWNER_EMAIL__` に書いたアカウントだけ
+- 新しい医院を作れるのは `firestore.rules` の `isCreator()` に書いたアカウント（hy814899@gmail.com）だけ
 
 ## これから
 - アプリを閉じていても届く通知（FCM＋Cloud Functions）

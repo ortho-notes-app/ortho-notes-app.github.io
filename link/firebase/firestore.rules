@@ -8,7 +8,7 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function verified() { return signedIn() && request.auth.token.email_verified == true; }
     function myEmail() { return request.auth.token.email.lower(); }
-    function isCreator() { return verified() && myEmail() in ['__OWNER_EMAIL__']; }
+    function isCreator() { return verified() && myEmail() in ['hy814899@gmail.com']; }
     function memberPath(cid) { return /databases/$(database)/documents/clinics/$(cid)/members/$(request.auth.uid); }
     function isMember(cid) { return signedIn() && exists(memberPath(cid)); }
     function role(cid) { return get(memberPath(cid)).data.role; }
