@@ -128,6 +128,7 @@ button.warnBtn{background:#d97706;border-color:#d97706}
 .pt.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .palPrev{margin-top:10px;padding:10px;background:#f8fafc;border-radius:8px;min-height:46px;display:flex;align-items:center;font-size:16px}
 .palPrev .pal{font-size:16px}
+.dxLab{display:flex;align-items:center;gap:6px}.dxLab .palB{padding:2px 6px}.dxPv{font-size:12.5px;margin:3px 0 2px;min-height:0}
 .palB{font-size:12px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;color:#334155}
 @media (max-width:600px){.pt{width:26px;height:30px;font-size:12px}.palPick .lab{display:none}}
 .slot .x.dl{font-weight:700;color:var(--accent)}
@@ -980,12 +981,15 @@ function sendAsk(){
 }
 
 /* --- 診断・治療方針 --- */
+const TOOTH_ICO = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg>';
+const dxPvHtml = v => /⟦|\[\[P:/.test(v || '') ? '<span class="muted">表示：</span>' + rich(v) : '';
+function dxPv(k, v){ const el = document.getElementById('dxpv_' + k); if (el) el.innerHTML = dxPvHtml(v); }
 const DX_FIELDS = [['name', '診断名', 0], ['problems', '問題点', 1], ['extraction', '抜歯の要否・部位', 0], ['plan1', '治療方針 第1案', 1], ['plan2', '治療方針 第2案', 1], ['appliance', '使用する装置', 0], ['period', '治療期間の目安', 0], ['notes', '先生への指導・注意点', 1]];
 function tabDx(c){
   const d = c.dx || {};
   if (isSup()){
     return `<div class="card"><h3>診断・治療方針</h3><div class="muted" style="margin-bottom:4px">本番版では、Ortho Notesで作った診断のまとめ・治療方針・説明資料がここにそのまま入ります（デモでは手入力）。</div>
-      ${DX_FIELDS.map(([k, n, ta]) => `<label>${esc(n)}</label>${ta ? `<textarea oninput="setDx('${k}',this.value)">${esc(d[k] || '')}</textarea>` : `<input value="${esc(d[k] || '')}" oninput="setDx('${k}',this.value)">`}`).join('')}
+      ${DX_FIELDS.map(([k, n, ta]) => `<label class="dxLab">${esc(n)} <button class="mini palB" title="歯式を入れる" onclick="openPal($('#dx_${k}'))">${TOOTH_ICO}</button></label>${ta ? `<textarea id="dx_${k}" oninput="setDx('${k}',this.value);dxPv('${k}',this.value)">${esc(d[k] || '')}</textarea>` : `<input id="dx_${k}" value="${esc(d[k] || '')}" oninput="setDx('${k}',this.value);dxPv('${k}',this.value)">`}<div class="dxPv" id="dxpv_${k}">${dxPvHtml(d[k])}</div>`).join('')}
       <div class="grpT" style="margin-top:16px">ポリゴン分析・資料の添付</div>
       <div class="muted" style="font-size:12.5px">Ortho Notesのポリゴン図（画像）や説明資料（PDF）などを添付できます。「共有」を押すと先生の画面に出ます。</div>
       ${attList(d.att || [], true)}
@@ -996,7 +1000,7 @@ function tabDx(c){
   if (!d.sharedAt) return `<div class="card"><div class="empty">${c.status === 'draft' ? '提出すると、監修医が診断・治療方針を作成します。' : '監修医が診断・治療方針を作成中です。共有されるとここに表示されます。'}</div></div>`;
   const sv = d.shared || d;
   return `<div class="card dxv"><h3>診断・治療方針</h3><div class="muted">監修医より ${fmtT(d.sharedAt)} 共有</div>
-    ${DX_FIELDS.filter(([k]) => (sv[k] || '').trim()).map(([k, n]) => `<h4>${esc(n)}</h4><p>${esc(sv[k])}</p>`).join('')}
+    ${DX_FIELDS.filter(([k]) => (sv[k] || '').trim()).map(([k, n]) => `<h4>${esc(n)}</h4><p style="white-space:pre-wrap">${rich(sv[k])}</p>`).join('')}
     ${(sv.att || []).length ? `<h4>ポリゴン分析・資料</h4>${attList(sv.att, false)}` : ''}</div>`;
 }
 function setDx(k, v){ const c = curCase(); c.dx = c.dx || {}; c.dx[k] = v; if (c.status === 'submitted'){ c.status = 'reviewing'; autoPhase(c, '診断待ち'); renderList(); } c.updated = now(); save(); }
