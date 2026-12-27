@@ -133,6 +133,7 @@ button.warnBtn{background:#d97706;border-color:#d97706}
 .palPrev .pal{font-size:16px}
 .chip{border-radius:999px;padding:5px 14px;font-size:13px;background:#fff;border:1px solid #cbd5e1;color:#334155}.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .applRow{gap:4px;margin-top:6px;align-items:center;flex-wrap:nowrap}.applRow .chip{flex:none;width:132px;padding:5px 6px}.applRow input{flex:1;min-width:0}.applRow .par{color:#64748b}
+.delBox p{line-height:1.7}.delWho{background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;margin:8px 0}.delWarn{color:#b91c1c;font-weight:600;font-size:13px}button.danger.solid{background:#dc2626;color:#fff;border-color:#dc2626}button.danger.solid:disabled{opacity:.45;cursor:not-allowed}
 .homeB.on{background:#eef2ff;border-color:#c7d2fe;color:#3730a3}
 .dxLab{display:flex;align-items:center;gap:6px}.dxLab .palB{padding:2px 6px}.dxPv{font-size:12.5px;margin:3px 0 2px;min-height:0}
 .palB{font-size:12px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;color:#334155}
@@ -607,7 +608,7 @@ function moreMenu(id, ev){
   if (isSup() && c.status !== 'draft') it.push(['↓ 提出データをまとめてダウンロード', 'dlAll()'], ['📨 追加資料を依頼', 'askMore()']);
   if (isDen() && c.status === 'treating' && c.treatStartDate) it.push(['🗓 治療開始日を直す・取り消す', 'startTreat(true)']);
   if (!isDir() && c.status !== 'draft') it.push([c.archived ? '📂 アーカイブから戻す' : '🗄 アーカイブする（一覧から隠す）', `toggleArchive('${id}')`]);
-  if (isDen() && c.status === 'draft') it.push(['🗑 この下書きを削除', 'delCase()']);
+  if (isSup() || (isDen() && c.dentist === myDen())) it.push([c.status === 'draft' ? '🗑 この下書きを削除' : '🗑 この症例を削除', `delCase('${id}')`]);
   let m = $('#moreMenu'); if (!m){ m = document.createElement('div'); m.id = 'moreMenu'; document.body.appendChild(m); }
   m.innerHTML = it.map(([t, f]) => `<button onclick="$('#moreMenu').style.display='none';${f}">${t}</button>`).join('');
   if (isM()){ m.style.display = 'block'; m.style.left = '8px'; m.style.right = '8px'; m.style.top = 'auto'; m.style.bottom = 'calc(8px + env(safe-area-inset-bottom))'; return; }
@@ -792,7 +793,18 @@ function newCase(){
   const c = {id:uid(), dentist:myDen(), status:'draft', info:{}, photos:{}, dx:{}, reports:[], requests:[], created:now(), updated:now()};
   S.cases.push(c); S.msgs[c.id] = []; save(true); openCase(c.id);
 }
-function delCase(){ if (!confirm('この症例を削除しますか？')) return; S.deleted = [...(S.deleted || []), UI.caseId]; S.cases = S.cases.filter(x => x.id !== UI.caseId); delete S.msgs[UI.caseId]; UI.caseId = null; save(true); render(); }
+function delCase(id){
+  id = id || UI.caseId; const c = S.cases.find(x => x.id === id); if (!c) return;
+  const draft = c.status === 'draft', nMsg = (S.msgs[id] || []).filter(m => m.role !== 'sys').length, nRep = (c.reports || []).length;
+  $('#modalIn').innerHTML = `<div class="delBox"><h3 style="margin-top:0;color:#b91c1c">🗑 ${draft ? 'この下書き' : 'この症例'}を本当に削除しますか？</h3>
+    <div class="delWho"><b>${esc(c.info.name || '（名前未入力）')}</b>${c.info.pid ? `　<small>${esc(c.info.pid)}</small>` : ''}<br><small class="muted">担当：${esc(denName(c.dentist) || '')}${c.info.cc ? '　主訴：' + esc(c.info.cc) : ''}</small></div>
+    <p>${draft ? '入力した患者情報と写真が消えます。' : `患者情報・写真・診断と治療方針・経過報告（${nRep}件）・チャット（${nMsg}件）が、<b>担当医・監修医・院長の全員の画面から</b>消えます。`}</p>
+    <p class="delWarn">この操作は取り消せません。${draft ? '' : '一覧から隠したいだけなら「アーカイブ」を使ってください。'}</p>
+    <label class="chk"><input type="checkbox" id="delOk" onchange="$('#delGo').disabled=!this.checked"> 取り消せないことを確認しました</label>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="closeModal()">やめる</button><button class="danger solid" id="delGo" disabled onclick="doDelCase('${id}')">削除する</button></div></div>`;
+  openModal();
+}
+function doDelCase(id){ const c = S.cases.find(x => x.id === id); closeModal(); S.deleted = [...(S.deleted || []), id]; S.cases = S.cases.filter(x => x.id !== id); delete S.msgs[id]; if (UI.caseId === id) UI.caseId = null; save(true); render(); toast(esc(`${c && c.info.name ? c.info.name + ' さんの' : ''}症例を削除しました`)); }
 function submitCase(force){
   const c = curCase(), miss = missing(c);
   if (miss.length && !force){

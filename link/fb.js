@@ -33,6 +33,7 @@ if (!window.BE && cfg && cfg.apiKey){
     },
     async upload(p, u){ await ST.uploadBytes(ST.ref(st, p), u, {contentType:'application/octet-stream'}); },
     async download(p){ return new Uint8Array(await ST.getBytes(ST.ref(st, p))); },
+    async delFile(p){ try { await ST.deleteObject(ST.ref(st, p)); } catch(e){ if (e.code !== 'storage/object-not-found') throw e; } },
   };
 }
 window.dispatchEvent(new Event('be-ready'));

@@ -71,7 +71,7 @@ service cloud.firestore {
                       && request.resource.data.by == resource.data.by
                       && request.resource.data.den == resource.data.den
                       && request.resource.data.case == resource.data.case;
-        allow delete: if false;
+        allow delete: if canWrite(cid) && (role(cid) == 'sup' || resource.data.den == request.auth.uid);   // 症例の削除のとき
       }
 
       match /reads/{rid} {
@@ -79,6 +79,7 @@ service cloud.firestore {
         allow write: if canWrite(cid)
                      && (request.resource.data.key == 'den:' + request.auth.uid
                          || (request.resource.data.key == 'sup' && role(cid) == 'sup'));
+        allow delete: if canWrite(cid) && (role(cid) == 'sup' || resource.data.den == request.auth.uid);
       }
     }
   }

@@ -131,7 +131,7 @@ async function applyDoc(col, id, d){
   try {
     if (col === 'cases'){
       const cur = S.cases.find(c => c.id === id);
-      if (d.del){ if (cur){ S.cases = S.cases.filter(c => c.id !== id); delete S.msgs[id]; if (UI.caseId === id) UI.caseId = null; } LINK.sent.cases[id] = '__del'; return; }
+      if (d.del){ if (cur){ S.cases = S.cases.filter(c => c.id !== id); if (UI.caseId === id) UI.caseId = null; } delete S.msgs[id]; dropLocalCase(id); LINK.sent.cases[id] = '__del'; return; }
       const obj = await decJSON(d.enc, 'cases/' + id), js = JSON.stringify(obj);
       obj.dentist = d.den;   // 担当医はサーバー側の項目を正とする
       const sent = LINK.sent.cases[id];
@@ -141,6 +141,7 @@ async function applyDoc(col, id, d){
       if (sent === undefined || curJs === sent){ replaceObj(cur, obj); LINK.sent.cases[id] = js; return; }
       replaceObj(cur, mergeDeep(obj, cur)); LINK.sent.cases[id] = js; save();
     } else if (col === 'msgs'){
+      if (LINK.sent.cases[d.case] === '__del' || (LINK.docs.cases[d.case] || {}).del){ delete LINK.docs.msgs[id]; return; }
       const o = await decJSON(d.enc, 'msgs/' + id), m = o.m, js = JSON.stringify(m), list = S.msgs[o.c] = S.msgs[o.c] || [];
       const cur = list.find(x => x.id === id), sent = LINK.sent.msgs[id];
       if (!cur){ list.push(m); list.sort((a, b) => a.ts - b.ts); }
@@ -214,8 +215,7 @@ async function doFlush(){
     for (const id of S.deleted || []){
       if (LINK.sent.cases[id] === '__del') continue;
       const d = LINK.docs.cases[id]; if (!d && LINK.sent.cases[id] === undefined) continue;
-      LINK.sent.cases[id] = '__del';
-      fire(BE.set(`${COL('cases')}/${id}`, {den:(d && d.den) || LINK.user.uid, del:true, enc:'', u:BE.TS}));
+      await purgeCase(id, (d && d.den) || LINK.user.uid);
     }
     if (!isDir()) for (const [caseId, list] of Object.entries(S.msgs)){
       const c = S.cases.find(x => x.id === caseId); if (!c) continue;
@@ -237,6 +237,26 @@ async function doFlush(){
     }
     DATA2REF = new Map();
   } finally { busy--; syncState(busy ? 'saving' : 'ok'); }
+}
+/* 症例の削除：症例は「削除済み」の印だけ残し（中身は空）、メッセージ・既読・写真は本当に消す */
+async function purgeCase(id, den){
+  const refs = new Set(), grab = js => { (String(js || '').match(/f:[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+/g) || []).forEach(r => { if (r.startsWith('f:' + id + '/')) refs.add(r); }); };
+  grab(LINK.sent.cases[id]);
+  const mids = Object.entries(LINK.docs.msgs).filter(([, d]) => d.case === id).map(([k]) => k);
+  mids.forEach(k => grab(LINK.sent.msgs[k]));
+  const rids = Object.entries(LINK.docs.reads).filter(([, d]) => d.case === id).map(([k]) => k);
+  LINK.sent.cases[id] = '__del';
+  await BE.set(`${COL('cases')}/${id}`, {den, del:true, enc:'', u:BE.TS});
+  for (const k of mids){ fire(BE.del(`${COL('msgs')}/${k}`)); delete LINK.docs.msgs[k]; delete LINK.sent.msgs[k]; }
+  for (const k of rids){ fire(BE.del(`${COL('reads')}/${k}`)); delete LINK.docs.reads[k]; }
+  for (const r of refs){ if (BE.delFile) fire(BE.delFile(refPath(r))); lclear('files', fkey(r)); const u = REF.get(r); if (u){ URL.revokeObjectURL(u); REF.delete(r); URL2REF.delete(u); } }
+  persistDocs();
+}
+function dropLocalCase(id){   // 他の人が削除した症例の控えを、この端末からも消す
+  for (const [k, d] of Object.entries(LINK.docs.msgs)) if (d.case === id){ delete LINK.docs.msgs[k]; delete LINK.sent.msgs[k]; }
+  for (const [k, d] of Object.entries(LINK.docs.reads)) if (d.case === id) delete LINK.docs.reads[k];
+  for (const k of Object.keys(S.read || {})) if (S.read[k]) delete S.read[k][id];
+  lclear('files', LINK.cid + '/f:' + id + '/');
 }
 function syncState(s, e){
   const el = document.getElementById('syncSt'); if (!el) return;

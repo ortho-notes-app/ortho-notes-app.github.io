@@ -39,6 +39,7 @@
     listen(col, w, cb){ const s = {col, w, cb, seen:new Set()}; subs.add(s);
       ready.then(() => { const ch = []; for (const [k, d] of DB) if (parent(k) === col && test(d, w)){ s.seen.add(k.split('/').pop()); ch.push({id:k.split('/').pop(), data:d, removed:false, pending:false}); } cb(ch); });
       return () => subs.delete(s); },
+    async delFile(p){ await ready; FILES.delete(p); put('file:' + p); },
     async upload(p, u){ await ready; FILES.set(p, u); put('file:' + p, u); },
     async download(p){ await ready; await lag(); let u = FILES.get(p);
       if (!u) u = await new Promise(res => { const t = idb.transaction('kv').objectStore('kv').get('file:' + p); t.onsuccess = () => res(t.result); t.onerror = () => res(null); });

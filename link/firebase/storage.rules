@@ -13,7 +13,10 @@ service firebase.storage {
                       || firestore.get(/databases/(default)/documents/clinics/$(cid)/cases/$(caseId)).data.den == request.auth.uid);
       allow create: if isMember(cid) && role(cid) in ['sup', 'den']
                     && request.resource.size < 20 * 1024 * 1024;
-      allow update, delete: if false;
+      allow delete: if isMember(cid)
+                    && (role(cid) == 'sup'
+                        || (role(cid) == 'den' && firestore.get(/databases/(default)/documents/clinics/$(cid)/cases/$(caseId)).data.den == request.auth.uid));   // 症例の削除のとき
+      allow update: if false;
     }
     match /{all=**} {
       allow read, write: if false;
