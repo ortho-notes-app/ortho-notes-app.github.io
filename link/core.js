@@ -291,7 +291,7 @@ function gate(kind, data){
         ${passFields()}<button class="primary gbtn" onclick="createClinic()">医院を作る</button></details>${who()}`);
   else if (kind === 'pick') box(`<p>使う医院を選んでください。</p>${Object.entries(data).map(([id, n]) => `<button class="gbtn" onclick="openClinic('${esc(id)}')">${esc(n)}</button>`).join('')}${who()}`);
   else if (kind === 'pass') box(`<p><b>${esc(LINK.clinic.name)}</b> の合言葉を入れてください。</p>
-      <p class="muted small">合言葉は、患者さんの情報を暗号化する鍵になります。監修医から直接聞いてください（メールやチャットでは送らないでください）。この端末では最初の1回だけ入れます。</p>
+      <p class="muted small">合言葉は、患者さんの情報を暗号化する鍵になります。監修医から届いた合言葉を入れてください。この端末では最初の1回だけ入れます。</p>
       <input id="gPass" type="password" autocomplete="off" onkeydown="if(event.key==='Enter')unlock()"><button class="primary gbtn" onclick="unlock()">開く</button>${who()}`);
   else if (kind === 'removed') box(`<p>この医院のメンバーから外れているため、開けません。</p><p class="muted small">必要な場合は監修医に連絡してください。</p>${who()}`);
   else if (kind === 'error') box(`<p>うまく読み込めませんでした。</p><p class="muted small">${esc(data || '')}</p><button class="gbtn" onclick="location.reload()">もう一度読み込む</button>${who()}`);
@@ -299,7 +299,7 @@ function gate(kind, data){
 }
 const who = () => `<div class="gwho">${esc(LINK.user ? LINK.user.email : '')}　<a href="#" onclick="logout();return false">ログアウト</a></div>`;
 const passFields = () => `<input id="gP1" type="password" autocomplete="new-password" placeholder="合言葉（10文字以上）"><input id="gP2" type="password" autocomplete="new-password" placeholder="合言葉（確認のためもう一度）">
-  <p class="muted small">合言葉はサーバーに送りません。<b>忘れると誰もデータを開けなくなります</b>。紙に書いて医院の金庫などに保管してください。先生方には口頭で伝えます。</p>`;
+  <p class="muted small">合言葉はサーバーに送りません。<b>忘れると誰もデータを開けなくなります</b>。紙に書いて医院の金庫などに保管してください。先生方には個別に伝えます。</p>`;
 function gmsg(t){ const m = document.getElementById('gmsg'); if (m) m.textContent = t || ''; }
 function ungate(){ document.body.classList.remove('gated'); const g = document.getElementById('gate'); if (g) g.remove(); }
 async function guard(fn){ try { gmsg(''); await fn(); } catch(e){ console.error(e); gmsg('うまくいきませんでした：' + (e.code || e.message || e)); } }
@@ -402,7 +402,7 @@ async function openMembers(){
     <h4>新しく招待する</h4>
     <div class="invF"><input id="ivName" placeholder="表示名（例：田中先生）"><input id="ivMail" type="email" placeholder="メールアドレス（Googleアカウントのもの）">
       <select id="ivRole"><option value="den">担当医</option><option value="dir">院長</option><option value="sup">監修医</option></select><button class="primary" onclick="sendInvite()">招待する</button></div>
-    <p class="muted small">招待した人は、このアプリのURLを開いて、そのメールアドレスでログインすると参加できます。<b>合言葉は口頭で</b>伝えてください。<br>メンバーから外すと、その人はすぐに開けなくなります。</p>
+    <p class="muted small">招待した人は、このアプリのURLを開いて、そのメールアドレスでログインすると参加できます。<b>合言葉は別に</b>伝えてください（このアプリからは送られません）。<br>メンバーから外すと、その人はすぐに開けなくなります。</p>
     <div class="gmsg" id="gmsg"></div>
     <div class="row" style="justify-content:flex-end;margin-top:10px"><button onclick="closeModal()">閉じる</button></div></div>`;
   openModal();
