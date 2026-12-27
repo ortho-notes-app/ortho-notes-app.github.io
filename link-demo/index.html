@@ -866,11 +866,13 @@ function startTreat(edit){
   $('#modalIn').innerHTML = `<h3 style="margin-top:0">${edit ? '治療開始日を直す' : '治療を開始する'}</h3>
     <div class="muted">装置を付けた日（動的治療を始めた日）を選んでください。ここから何か月たったかが自動で表示されます。</div>
     <label>治療開始日</label><input type="date" id="tsDate" value="${esc(c.treatStartDate || today)}" max="${today}">
+    <label>治療費（税込・円）<span class="muted" style="font-weight:400;font-size:11.5px">　あとからでも入れられます</span></label><input id="tsFee" inputmode="numeric" value="${esc(fmtNum(c.fee))}" placeholder="${numOf(((c.dx || {}).shared || {}).fee) != null ? '目安 ' + fmtNum(((c.dx || {}).shared || {}).fee) : '例：800000'}">
     <div class="row" style="justify-content:space-between;margin-top:12px">${edit ? `<button class="danger" onclick="undoTreat()">治療開始を取り消す</button>` : '<span></span>'}<span class="row"><button onclick="closeModal()">やめる</button><button class="primary" onclick="doStartTreat(${edit ? 1 : 0})">${edit ? '直す' : '治療開始'}</button></span></div>`;
   openModal();
 }
 function doStartTreat(edit){
   const c = curCase(), d = $('#tsDate').value; if (!d) return;
+  const fv = $('#tsFee') ? numOf($('#tsFee').value) : null; if (fv != null) c.fee = String(fv);
   c.prevPhase = edit ? c.prevPhase : c.phase; c.treatStartDate = d;
   if (!edit) autoPhase(c, 'Leveling中');
   setStatus(c, 'treating', edit ? `${myName()}が治療開始日を ${d.replace(/-/g, '/')} に直しました` : `${myName()}が治療を開始しました（${d.replace(/-/g, '/')}）`);
@@ -1047,7 +1049,8 @@ function tabDx(c){
   if (isSup()){
     return `<div class="card"><h3>診断・治療方針</h3><div class="muted" style="margin-bottom:4px">本番版では、Ortho Notesで作った診断のまとめ・治療方針・説明資料がここにそのまま入ります（デモでは手入力）。</div>
       ${DX_FIELDS.map(([k, n, ta]) => k === 'appliance' ? applEditor(d) : `<label class="dxLab">${esc(n)} <button class="mini palB" title="歯式を入れる" onclick="openPal($('#dx_${k}'))">${TOOTH_ICO}</button></label>${ta ? `<textarea id="dx_${k}" oninput="setDx('${k}',this.value);dxPv('${k}',this.value)">${esc(d[k] || '')}</textarea>` : `<input id="dx_${k}" value="${esc(d[k] || '')}" oninput="setDx('${k}',this.value);dxPv('${k}',this.value)">`}<div class="dxPv" id="dxpv_${k}">${dxPvHtml(d[k])}</div>`).join('')}
-      <label class="dxLab">治療費（税込・円）<span class="muted" style="font-size:11.5px;font-weight:400">売上・報酬の集計に使います。あとで事務の方も直せます</span></label>
+      <label class="dxLab">治療費の目安（税込・円）<span class="muted" style="font-size:11.5px;font-weight:400">先生の画面に目安として出ます。先生が金額を入れるまでは、これを集計に使います</span></label>
+      ${numOf(c.fee) != null ? `<div class="muted" style="font-size:12px">先生が入れた金額：${yen(numOf(c.fee))}（集計ではこちらを使います）</div>` : ''}
       <div class="row feeRow"><span class="yenMk">¥</span><input id="dx_fee" inputmode="numeric" placeholder="例：800000" value="${esc(fmtNum(d.fee))}" oninput="setDx('fee', String(numOf(this.value) ?? ''))" onblur="this.value=fmtNum(this.value)"></div>
       <div class="grpT" style="margin-top:16px">ポリゴン分析・資料の添付</div>
       <div class="muted" style="font-size:12.5px">Ortho Notesのポリゴン図（画像）や説明資料（PDF）などを添付できます。「共有」を押すと先生の画面に出ます。</div>
@@ -1056,13 +1059,26 @@ function tabDx(c){
       <div class="row" style="justify-content:space-between;margin-top:12px"><span class="muted">${d.sharedAt ? '最後に共有：' + fmtT(d.sharedAt) : 'まだ先生に共有していません'}</span>
         <button class="primary" onclick="shareDx()">${d.sharedAt ? '更新して先生に共有' : '先生に共有する'}</button></div></div>`;
   }
-  if (!d.sharedAt) return `<div class="card"><div class="empty">${c.status === 'draft' ? '提出すると、監修医が診断・治療方針を作成します。' : '監修医が診断・治療方針を作成中です。共有されるとここに表示されます。'}</div></div>`;
+  if (!d.sharedAt) return feeCard(c) + `<div class="card"><div class="empty">${c.status === 'draft' ? '提出すると、監修医が診断・治療方針を作成します。' : '監修医が診断・治療方針を作成中です。共有されるとここに表示されます。'}</div></div>`;
   const sv = d.shared || d;
   return `<div class="card dxv"><h3>診断・治療方針</h3><div class="muted">監修医より ${fmtT(d.sharedAt)} 共有</div>
     ${DX_FIELDS.filter(([k]) => (sv[k] || '').trim()).map(([k, n]) => `<h4>${esc(n)}</h4><p style="white-space:pre-wrap">${rich(sv[k])}</p>`).join('')}
-    ${numOf(sv.fee) != null ? `<h4>治療費（税込）</h4><p>${yen(numOf(sv.fee))}</p>` : ''}
-    ${(sv.att || []).length ? `<h4>ポリゴン分析・資料</h4>${attList(sv.att, false)}` : ''}</div>`;
+    ${(sv.att || []).length ? `<h4>ポリゴン分析・資料</h4>${attList(sv.att, false)}` : ''}</div>` + feeCard(c);
 }
+
+/* 治療費：先生（担当医・自分の症例の院長）が患者さんと決めた金額を入れる。監修医が方針に入れた金額は目安として表示 */
+function feeCard(c){
+  if (!denCtx(c) && !seeAll()) return '';
+  const plan = numOf(((c.dx || {}).shared || {}).fee), mine = numOf(c.fee), ed = denCtx(c) && c.status !== 'draft';
+  if (!ed && mine == null && plan == null) return '';
+  return `<div class="card feeCard"><h3>治療費（税込）</h3>
+    ${plan != null ? `<div class="muted" style="font-size:12.5px">監修医の治療方針での目安：${yen(plan)}</div>` : ''}
+    ${ed ? `<div class="row feeRow" style="margin-top:6px"><span class="yenMk">¥</span><input id="cFee" inputmode="numeric" placeholder="${plan != null ? fmtNum(plan) : '例：800000'}" value="${esc(fmtNum(c.fee))}" oninput="setFee(this.value)" onblur="this.value=fmtNum(this.value)">
+        ${plan != null && mine == null ? `<button class="mini" onclick="setFee('${plan}');renderMain()">目安の金額を入れる</button>` : ''}</div>
+      <div class="muted" style="font-size:11.5px;margin-top:4px">患者さんと決めた金額を入れてください。売上・報酬の集計に使います（事務の方が直すこともあります）。</div>`
+      : `<p style="margin:4px 0 0"><b>${mine != null ? yen(mine) : '—'}</b>${mine != null ? '　<small class="muted">先生が入力</small>' : ''}</p>`}</div>`;
+}
+function setFee(v){ const c = curCase(); const n = numOf(v); c.fee = n == null ? '' : String(n); c.updated = now(); save(); }
 function setDx(k, v){ const c = curCase(); c.dx = c.dx || {}; c.dx[k] = v; if (c.status === 'submitted'){ c.status = 'reviewing'; autoPhase(c, '診断待ち'); renderList(); } c.updated = now(); save(); }
 function shareDx(){
   const c = curCase(), d = c.dx; d.shared = Object.fromEntries(DX_FIELDS.map(([k]) => [k, d[k] || ''])); d.shared.att = (d.att || []).slice(); d.shared.fee = d.fee || ''; const first = !d.sharedAt; d.sharedAt = now(); if (first) d.firstSharedAt = d.sharedAt; autoPhase(c, '治療開始待ち');
@@ -1373,7 +1389,7 @@ function drawStats(){
 
 /* ====== 売上・報酬（事務・監修医・院長） ======
    相談＝先生が提出した日、診断（検査）＝監修医が最初に方針を共有した日、成約＝治療開始日。
-   監修医への報酬＝検査代×診断数＋治療費×歩合（治療開始した症例）。治療費は方針の金額が初期値で、事務が直すとそちらが優先。 */
+   監修医への報酬＝検査代×診断数＋治療費×歩合（治療開始した症例）。治療費は先生が入れた金額（なければ方針の目安）が初期値で、事務が直すとそちらが優先。 */
 let FIN = null;
 const numOf = v => { const s = String(v == null ? '' : v).replace(/[^\d.]/g, ''); return s === '' ? null : Number(s); };
 const fmtNum = v => { const n = numOf(v); return n == null ? '' : n.toLocaleString('ja-JP'); };
@@ -1381,7 +1397,7 @@ const yen = n => n == null ? '—' : '¥' + Math.round(n).toLocaleString('ja-JP'
 function finSetGet(){ return Object.assign({exam:44000, rate:25}, S.finSet || {}); }
 function finSetPut(v){ S.finSet = v; save(); }
 const canEditFin = () => isOff() || isSup();
-function finSum(c){ const d = c.dx || {}; return {name:c.info.name || '', pid:c.info.pid || '', dentist:c.dentist, submittedAt:c.submittedAt || 0, dxAt:d.firstSharedAt || d.sharedAt || 0, startDate:c.treatStartDate || '', planFee:numOf(d.fee), archived:!!c.archived}; }
+function finSum(c){ const d = c.dx || {}; return {name:c.info.name || '', pid:c.info.pid || '', dentist:c.dentist, submittedAt:c.submittedAt || 0, dxAt:d.firstSharedAt || d.sharedAt || 0, startDate:c.treatStartDate || '', planFee:numOf(c.fee) ?? numOf(d.fee), feeSrc:numOf(c.fee) != null ? 'den' : numOf(d.fee) != null ? 'plan' : '', archived:!!c.archived}; }
 function finRows(){
   S.fin = S.fin || {}; const rows = [], seen = new Set();
   for (const c of S.cases) if (c.submittedAt){ seen.add(c.id); rows.push(Object.assign({id:c.id}, finSum(c), {off:(S.fin[c.id] || {}).off || {}})); }
@@ -1431,10 +1447,10 @@ function finView(){
     ${R.rows.length ? `<div class="finWrap"><table class="finTab"><tr><th>患者</th><th>先生</th><th>相談日</th><th>診断日</th><th>治療開始</th><th>治療費（税込）</th><th>検査代</th><th>報酬</th><th>メモ</th></tr>
     ${R.rows.map(r => `<tr><td><b>${esc(r.name || '（名前なし）')}</b>${r.pid ? `<br><small class="muted">${esc(r.pid)}</small>` : ''}</td><td>${esc(denName(r.dentist))}</td>
       <td class="${r.inC ? 'inP' : 'outP'}">${r.submittedAt ? fmtD(r.submittedAt) : '—'}</td><td class="${r.inD ? 'inP' : 'outP'}">${r.dxAt ? fmtD(r.dxAt) : '—'}</td><td class="${r.inS ? 'inP' : 'outP'}">${dl(r.startDate)}</td>
-      <td class="${r.inS && r.fee == null ? 'need' : ''}">${inp(r.id, 'fee', r.fee, r.inS ? '未入力' : '')}${r.feeBy === 'plan' ? '<small class="muted">治療方針より</small>' : ''}</td>
+      <td class="${r.inS && r.fee == null ? 'need' : ''}">${inp(r.id, 'fee', r.fee, r.inS ? '未入力' : '')}${r.feeBy === 'plan' ? `<small class="muted">${r.feeSrc === 'den' ? '先生が入力' : '治療方針より'}</small>` : ''}</td>
       <td>${r.dxAt ? inp(r.id, 'exam', r.exam, '') : '—'}</td><td class="num">${r.pay ? yen(r.pay) : '—'}</td>
       <td>${ed ? `<input class="finNote" value="${esc(r.off.note || '')}" placeholder="入金日など" onchange="finEdit('${r.id}','note',this.value)">` : esc(r.off.note || '')}</td></tr>`).join('')}</table></div>` : '<div class="empty">この期間の症例はありません。</div>'}
-    <p class="muted" style="font-size:11.5px;margin-top:8px">※ 期間に入っている日付を青で示しています。相談＝先生が提出した日、診断＝監修医が最初に治療方針を共有した日、治療開始日で数えます。治療費は監修医が治療方針に入れた金額が初期値で、ここで直すとこちらが優先されます。検査代を 0 にすると、その症例の検査代は数えません。</p></div>`;
+    <p class="muted" style="font-size:11.5px;margin-top:8px">※ 期間に入っている日付を青で示しています。相談＝先生が提出した日、診断＝監修医が最初に治療方針を共有した日、治療開始日で数えます。治療費は、先生が入れた金額（まだなければ監修医の治療方針の目安）が初期値で、ここで直すとこちらが優先されます。検査代を 0 にすると、その症例の検査代は数えません。</p></div>`;
 }
 function finEdit(id, k, v){ S.fin = S.fin || {}; const f = S.fin[id] = S.fin[id] || {}; f.off = Object.assign({}, f.off); f.off[k] = k === 'note' ? v : (String(v).trim() === '' ? null : numOf(v)); save(); renderMain(); }
 function finSetEdit(k, v){ const s = finSetGet(); s[k] = numOf(v) ?? 0; finSetPut(s); renderMain(); }
