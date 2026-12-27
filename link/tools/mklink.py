@@ -73,6 +73,7 @@ rep("const SUP_NAME = '監修医';", "let SUP_NAME = '監修医';")
 cut("/* ====== 保存（IndexedDB）とタブ間の同期 ====== */", "/* ====== 役（ロール） ====== */",
     "/* ====== 保存と同期は core.js（暗号化してFirebaseへ） ====== */\nlet S = null;\n\n")
 
+rep("const DIR_SELF = () => 'dir';", "const DIR_SELF = () => (LINK.user && LINK.user.uid) || 'dir';")
 # --- 役：ログインした人の役割 ---
 cut("let ROLE = new URLSearchParams", "const isSup = () =>", "let ROLE = '';   // 'sup' / 'dir' / 'den:<uid>'（ログイン後に core.js が決める）\n")
 rep("const myName = () => isSup() ? SUP_NAME : isDir() ? '院長' : (DENTISTS.find(d => d.id === myDen()) || {}).name;",

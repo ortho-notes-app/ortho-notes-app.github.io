@@ -13,7 +13,7 @@ const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += S
 const unb64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
 const longId = () => Array.from(rnd(12), x => x.toString(36).padStart(2, '0')).join('').slice(0, 20);
-const ROLE_NAME = {sup:'監修医', den:'担当医', dir:'院長（閲覧のみ）'};
+const ROLE_NAME = {sup:'監修医', den:'担当医', dir:'院長'};
 
 /* ---------- 端末内の保管（鍵・暗号文のキャッシュ） ---------- */
 let LDB = null;
@@ -188,7 +188,7 @@ function onMembers(){
   const M = LINK.members, me = M[LINK.user.uid];
   if (!me){ stopSync(); return gate('removed'); }
   if (me.role !== LINK.me.role || me.name !== LINK.me.name){ LINK.me.role = me.role; LINK.me.name = me.name; ROLE = me.role === 'den' ? 'den:' + LINK.user.uid : me.role; }
-  DENTISTS = Object.entries(M).filter(([, m]) => m.role === 'den').map(([id, m]) => ({id, name:m.name})).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+  DENTISTS = Object.entries(M).filter(([, m]) => m.role === 'den' || m.role === 'dir').map(([id, m]) => ({id, name:m.name})).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
   const sups = Object.values(M).filter(m => m.role === 'sup');
   SUP_NAME = sups.length === 1 ? sups[0].name : '監修医';
   if (S) render();
@@ -197,10 +197,10 @@ function onMembers(){
 let saveT = null, saveQ = Promise.resolve(), busy = 0;
 function save(now_){ persistLocal(); clearTimeout(saveT); if (now_) return flush(); saveT = setTimeout(flush, 500); }
 function flush(){ clearTimeout(saveT); saveT = null; saveQ = saveQ.then(doFlush).catch(e => { console.error(e); syncState('err', e); }); return saveQ; }
-const canWrite = c => isSup() || (isDen() && c.dentist === LINK.user.uid);
+const canWrite = c => isSup() || ((isDen() || isDir()) && c.dentist === LINK.user.uid);
 const fire = p => p && p.catch && p.catch(e => { console.error(e); syncState('err', e); });
 async function doFlush(){
-  if (!S || !LINK.K || isDir()) return;
+  if (!S || !LINK.K) return;
   busy++; syncState('saving');
   try {
     for (const c of S.cases){
@@ -217,8 +217,8 @@ async function doFlush(){
       const d = LINK.docs.cases[id]; if (!d && LINK.sent.cases[id] === undefined) continue;
       await purgeCase(id, (d && d.den) || LINK.user.uid);
     }
-    if (!isDir()) for (const [caseId, list] of Object.entries(S.msgs)){
-      const c = S.cases.find(x => x.id === caseId); if (!c) continue;
+    for (const [caseId, list] of Object.entries(S.msgs)){
+      const c = S.cases.find(x => x.id === caseId); if (!c || !canWrite(c)) continue;
       for (const m of list){
         if (JSON.stringify(m) === LINK.sent.msgs[m.id]) continue;
         await extern(m, caseId);
@@ -231,7 +231,7 @@ async function doFlush(){
     const k = readKey(), mine = S.read[k] || {};
     for (const [caseId, t] of Object.entries(mine)){
       if ((LINK.sent.reads[caseId] || 0) >= t) continue;
-      const c = S.cases.find(x => x.id === caseId); if (!c) continue;
+      const c = S.cases.find(x => x.id === caseId); if (!c || !canWrite(c)) continue;
       LINK.sent.reads[caseId] = t;
       fire(BE.set(`${COL('reads')}/${caseId}__${k}`, {case:caseId, den:c.dentist, key:k, t, u:BE.TS}));
     }
@@ -383,7 +383,7 @@ function openAccount(){
       <button onclick="renameSelf()">✏ 自分の表示名を変える</button>
       ${isSup() ? `<button onclick="openMembers()">👥 メンバーと招待</button>` : ''}
       ${seeAll() ? `<button onclick="closeModal();openStats()">📊 新規相談の件数</button><button onclick="closeModal();openRecord(null)">📄 月次の指導記録</button>` : ''}
-      ${isDir() ? '' : `<button onclick="closeModal();openNotifSettings()">⚙ 通知の設定</button>`}
+      <button onclick="closeModal();openNotifSettings()">⚙ 通知の設定</button>
       ${isSup() ? `<button onclick="openChangePass()">🔑 合言葉を変える</button>` : ''}
       ${others.length ? others.map(id => `<button onclick="closeModal();switchClinic('${esc(id)}')">🏥 ${esc(LINK.clinics[id])} に切り替える</button>`).join('') : ''}
       <button onclick="closeModal();logout()">ログアウト（この端末から鍵と控えを消す）</button>
@@ -401,7 +401,7 @@ async function openMembers(){
     ${inv.length ? `<h4>招待中（まだ参加していない）</h4><table class="memTab">${inv.map(x => `<tr><td><b>${esc(x.data.name)}</b><br><small class="muted">${esc(x.id)}</small></td><td>${esc(ROLE_NAME[x.data.role])}</td><td><button class="mini" onclick="cancelInvite('${esc(x.id)}')">取り消す</button></td></tr>`).join('')}</table>` : ''}
     <h4>新しく招待する</h4>
     <div class="invF"><input id="ivName" placeholder="表示名（例：田中先生）"><input id="ivMail" type="email" placeholder="メールアドレス（Googleアカウントのもの）">
-      <select id="ivRole"><option value="den">担当医</option><option value="dir">院長（閲覧のみ）</option><option value="sup">監修医</option></select><button class="primary" onclick="sendInvite()">招待する</button></div>
+      <select id="ivRole"><option value="den">担当医</option><option value="dir">院長</option><option value="sup">監修医</option></select><button class="primary" onclick="sendInvite()">招待する</button></div>
     <p class="muted small">招待した人は、このアプリのURLを開いて、そのメールアドレスでログインすると参加できます。<b>合言葉は口頭で</b>伝えてください。<br>メンバーから外すと、その人はすぐに開けなくなります。</p>
     <div class="gmsg" id="gmsg"></div>
     <div class="row" style="justify-content:flex-end;margin-top:10px"><button onclick="closeModal()">閉じる</button></div></div>`;

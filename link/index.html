@@ -427,7 +427,7 @@ function phaseSel(c){
   const extra = c.status === 'needmore' ? '<span class="st needmore">追加資料待ち</span>' : '';
   if (c.status !== 'treating') return `<span class="phFix ${PHASE_CLS[phaseOf(c)]}" title="提出・共有などで自動で変わります">${esc(phaseOf(c))}</span>${extra}`;
   const cur = TREAT_PH.includes(phaseOf(c)) ? phaseOf(c) : 'Leveling中';
-  return `<select class="phSel ${PHASE_CLS[cur]}" ${isDir() ? 'disabled' : ''} title="治療の段階を変える" onclick="event.stopPropagation()" onchange="setPhase('${c.id}',this.value)">${TREAT_PH.map(p => `<option value="${p}" ${cur === p ? 'selected' : ''}>${p === 'その他' && cur === 'その他' ? esc(c.phaseOther || 'その他') : p === 'その他' ? 'その他（自由記載）…' : p}</option>`).join('')}${cur === 'その他' ? '<option value="__edit">✎ 書き直す…</option>' : ''}</select>${extra}`;
+  return `<select class="phSel ${PHASE_CLS[cur]}" ${viewOnly(c) ? 'disabled' : ''} title="治療の段階を変える" onclick="event.stopPropagation()" onchange="setPhase('${c.id}',this.value)">${TREAT_PH.map(p => `<option value="${p}" ${cur === p ? 'selected' : ''}>${p === 'その他' && cur === 'その他' ? esc(c.phaseOther || 'その他') : p === 'その他' ? 'その他（自由記載）…' : p}</option>`).join('')}${cur === 'その他' ? '<option value="__edit">✎ 書き直す…</option>' : ''}</select>${extra}`;
 }
 // 「その他」：自由に書けるウィンドウを出す（ブラウザの入力ダイアログは環境によって出ないため使わない）
 function openPhaseOther(c){
@@ -464,19 +464,25 @@ const isSup = () => ROLE === 'sup';
 const isDir = () => ROLE === 'dir';
 const isDen = () => ROLE.startsWith('den:');
 const seeAll = () => isSup() || isDir();
-const myDen = () => ROLE.startsWith('den:') ? ROLE.slice(4) : null;
+const DIR_SELF = () => (LINK.user && LINK.user.uid) || 'dir';   // 院長が自分の症例を出すときの担当医ID（完成版はログイン中のuid）
+const myDen = () => ROLE.startsWith('den:') ? ROLE.slice(4) : isDir() ? DIR_SELF() : null;
+const canAsk = () => isDen() || isDir();             // 監修医に症例を相談できる（院長も）
+const own = c => !!c && canAsk() && c.dentist === myDen();
+const denCtx = c => isDen() || own(c);               // この症例では担当医として操作する
+const viewOnly = c => isDir() && !own(c);            // 院長が、ほかの先生の症例を見ているとき
+const dirAsks = () => isDir() && S.cases.some(own);
 const myName = () => (LINK.me && LINK.me.name) || '';
-const denName = id => (DENTISTS.find(d => d.id === id) || {}).name || '';
+const denName = id => (DENTISTS.find(d => d.id === id) || {}).name || (id === 'dir' ? '院長' : '');
 
 /* ====== 画面の状態 ====== */
 const UI = {caseId:null, tab:'data', mpane:'list', pend:[], filter:'all', q:'', den:'', group:true};
-const allMine = () => S.cases.filter(c => seeAll() ? c.status !== 'draft' : c.dentist === myDen());
+const allMine = () => S.cases.filter(c => seeAll() ? (c.status !== 'draft' || own(c)) : c.dentist === myDen());
 const visibleCases = () => allMine().filter(c => UI.showArc ? c.archived : !c.archived).sort((a, b) => (b.updated || 0) - (a.updated || 0));
 const curCase = () => S.cases.find(c => c.id === UI.caseId);
-function readKey(){ return isSup() ? 'sup' : ROLE; }
-function otherReadKey(c){ return isSup() ? 'den:' + c.dentist : isDen() ? 'sup' : null; }
+function readKey(){ return isSup() ? 'sup' : 'den:' + myDen(); }
+function otherReadKey(c){ return isSup() ? 'den:' + c.dentist : own(c) ? 'sup' : null; }
 function cmtAll(c){ return (c.reports || []).flatMap(r => (r.comments || []).map(x => Object.assign({rid:r.id}, x))); }
-function unread(c){ if (isDir()) return 0; const last = (S.read[readKey()] || {})[c.id] || 0, me = isSup() ? 'sup' : 'den'; return (S.msgs[c.id] || []).filter(m => m.ts > last && m.role !== me && m.role !== 'sys').length + cmtAll(c).filter(m => m.ts > last && m.role !== me).length + (isSup() ? (c.reports || []).filter(r => r.ts > last).length : 0); }
+function unread(c){ if (viewOnly(c)) return 0; const last = (S.read[readKey()] || {})[c.id] || 0, me = isSup() ? 'sup' : 'den'; return (S.msgs[c.id] || []).filter(m => m.ts > last && m.role !== me && m.role !== 'sys').length + cmtAll(c).filter(m => m.ts > last && m.role !== me).length + (isSup() ? (c.reports || []).filter(r => r.ts > last).length : 0); }
 function markRead(c){ if (!c) return; const k = readKey(); S.read[k] = S.read[k] || {}; const last = Math.max(0, ...(S.msgs[c.id] || []).map(m => m.ts), ...cmtAll(c).map(m => m.ts), ...(c.reports || []).map(r => r.ts || 0)); if ((S.read[k][c.id] || 0) < last){ S.read[k][c.id] = last; save(); } }
 function missing(c){
   const m = [];
@@ -504,7 +510,7 @@ function renderMHead(){
   const h = $('#mhead'); if (!h) return; const c = curCase(), n = myEvents().filter(e => e.unread).length;
   h.innerHTML = `${c ? `<button onclick="mBack()" title="戻る">‹</button>` : `<button onclick="mMenu()" title="メニュー">☰</button>`}
     <div class="mt">${c ? esc(pname(c)) + `<small>${esc(seeAll() ? denName(c.dentist) : SUP_NAME + 'に相談中')}</small>` : (UI.showArc ? 'アーカイブ済み' : seeAll() ? 'すべての症例' : 'わたしの症例') + `<small>${esc(myName())}・${esc(LINK.clinic ? LINK.clinic.name : '')}</small>`}</div>
-    ${isDir() ? '<span style="width:42px"></span>' : `<button onclick="openBell()" title="お知らせ">🔔${n ? `<span class="bn">${n}</span>` : ''}</button>`}${c ? `<button onclick="moreMenu('${c.id}', event)" title="その他">⋯</button>` : `<button onclick="openAccount()" title="アカウント">👤</button>`}`;
+    ${(isDir() && !dirAsks()) ? '<span style="width:42px"></span>' : `<button onclick="openBell()" title="お知らせ">🔔${n ? `<span class="bn">${n}</span>` : ''}</button>`}${c ? `<button onclick="moreMenu('${c.id}', event)" title="その他">⋯</button>` : `<button onclick="openAccount()" title="アカウント">👤</button>`}`;
 }
 function mBack(){ if (UI.tab === 'chat'){ UI.tab = UI.prevTab || 'data'; } else { UI.caseId = null; } render(); }
 function mMenu(){ openAccount(); }
@@ -518,8 +524,8 @@ function renderMAct(){
   const el = $('#mAct'), c = curCase(); if (!el) return;
   let b = '';
   if (isM() && c && UI.tab !== 'chat'){
-    if (isDen() && ['shared', 'treating'].includes(c.status) && !c.treatStartDate) b = `<button class="primary" onclick="startTreat()">▶ 治療開始</button>`;
-    else if (isDen() && c.status === 'treating' && UI.tab !== 'progress') b = `<button class="primary" onclick="goReport()">📷 経過を送る</button>`;
+    if (denCtx(c) && ['shared', 'treating'].includes(c.status) && !c.treatStartDate) b = `<button class="primary" onclick="startTreat()">▶ 治療開始</button>`;
+    else if (denCtx(c) && c.status === 'treating' && UI.tab !== 'progress') b = `<button class="primary" onclick="goReport()">📷 経過を送る</button>`;
     else if (isSup() && ['submitted', 'reviewing'].includes(c.status) && UI.tab !== 'dx') b = `<button class="primary" onclick="UI.tab='dx';render()">診断・治療方針を書く</button>`;
     if (b || unread(c)) b += `<button onclick="UI.prevTab=UI.tab;UI.tab='chat';render()">💬 チャット${unread(c) ? ` <span class="badge">${unread(c)}</span>` : ''}</button>`;
   }
@@ -534,7 +540,7 @@ function todos(c){
     if (c.status === 'reviewing') t.push({k:'dx', s:'診断・治療方針が未共有', a:'書き終えたら「先生に共有する」'});
     (c.reports || []).forEach(r => { const cm = (r.comments || []).filter(x => !x.deleted), lastSup = Math.max(0, ...cm.filter(x => x.role === 'sup').map(x => x.ts)), lastDen = Math.max(r.ts || 0, ...cm.filter(x => x.role === 'den').map(x => x.ts));
       if (lastDen > lastSup) t.push({k:'progress', s:`${r.date.replace(/-/g, '/')}の経過報告に未返信`, a:'経過タブでコメント・指導', rid:r.id}); });
-  } else if (isDen()){
+  } else if (denCtx(c)){
     if (c.status === 'draft') t.push({k:'data', s:'まだ提出していません', a:'資料をそろえて「監修医に提出する」'});
     if (c.status === 'needmore') t.push({k:'data', s:'監修医から追加資料の依頼', a:'黄色の枠の資料を入れて「再提出」'});
     if (c.status === 'shared' && !c.treatStartDate) t.push({k:'dx', s:'治療方針が共有されました', a:'患者さんに説明して「▶ 治療開始」'});
@@ -568,17 +574,17 @@ function renderList(){
   const todoN = cs.filter(c => todos(c).length).length;
   const keepFocus = document.activeElement && document.activeElement.id === 'listQ', pos = keepFocus ? document.activeElement.selectionStart : 0;
   $('#listPane').innerHTML = `<div class="lhead">
-      <div class="row" style="justify-content:space-between"><b>${UI.showArc ? 'アーカイブ済みの症例' : seeAll() ? 'すべての先生の症例' : esc(myName()) + 'の症例'}</b>${!isDen() ? `<button class="mini homeB ${UI.caseId ? '' : 'on'}" onclick="goHome()" title="全体の状況（統計・対応待ち）に戻る">🏠 全体の状況</button>` : `<button class="primary mini" onclick="newCase()">＋ 新しい症例</button>`}</div>
+      <div class="row" style="justify-content:space-between"><b>${UI.showArc ? 'アーカイブ済みの症例' : seeAll() ? (isDir() ? 'すべての症例' : 'すべての先生の症例') : esc(myName()) + 'の症例'}</b><span class="row" style="gap:4px">${seeAll() ? `<button class="mini homeB ${UI.caseId ? '' : 'on'}" onclick="goHome()" title="全体の状況（統計・対応待ち）に戻る">🏠 全体の状況</button>` : ''}${canAsk() ? `<button class="primary mini" onclick="newCase()">＋ ${isDir() ? '相談する' : '新しい症例'}</button>` : ''}</span></div>
       <div class="qbox"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="listQ" placeholder="患者名・ID・主訴で検索" value="${esc(UI.q || '')}" oninput="UI.q=this.value;renderListItems()"><button class="qx" title="消す" onclick="UI.q='';renderList()">×</button></div>
       ${seeAll() ? `<div class="row" style="gap:4px;margin-top:6px"><select class="denSel" onchange="UI.den=this.value;renderListItems()"><option value="">すべての先生</option>${DENTISTS.map(d => `<option value="${d.id}" ${UI.den === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
         <label class="chk" style="margin:0;font-size:12px;white-space:nowrap"><input type="checkbox" ${UI.group ? 'checked' : ''} onchange="UI.group=this.checked;renderListItems()"> 先生ごとに並べる</label></div>` : ''}
-      <div class="row" style="gap:4px;margin-top:8px">${[['all', 'すべて'], ['todo', 'あなたの対応待ち' + (todoN ? ` ${todoN}` : '')]].filter(([k]) => !(k === 'todo' && isDir())).map(([k, t]) => `<button title="${k === 'todo' ? (isSup() ? '新しく提出された症例、方針を共有していない症例、返信していない経過報告' : 'まだ提出していない症例、追加資料の依頼、治療開始待ちの症例') : ''}" class="mini ${UI.filter === k ? 'primary' : ''}" onclick="UI.filter='${k}';renderList()">${t}</button>`).join('')}</div></div>
+      <div class="row" style="gap:4px;margin-top:8px">${[['all', 'すべて'], ['todo', 'あなたの対応待ち' + (todoN ? ` ${todoN}` : '')]].filter(([k]) => !(k === 'todo' && isDir() && !dirAsks())).map(([k, t]) => `<button title="${k === 'todo' ? (isSup() ? '新しく提出された症例、方針を共有していない症例、返信していない経過報告' : 'まだ提出していない症例、追加資料の依頼、治療開始待ちの症例') : ''}" class="mini ${UI.filter === k ? 'primary' : ''}" onclick="UI.filter='${k}';renderList()">${t}</button>`).join('')}</div></div>
     <div class="items" id="listItems"></div>`;
   renderListItems();
   if (keepFocus){ const i = $('#listQ'); i.focus(); i.setSelectionRange(pos, pos); }
 }
 function goHome(){ if (UI.editBase) cancelEditBase(); UI.caseId = null; UI.showArc = false; render(); }
-function openCase(id){ if (UI.editBase && UI.editBase !== id) cancelEditBase(); UI.caseId = id; UI.setId = 'base'; const c = curCase(); UI.tab = (isDen() && ['draft', 'needmore'].includes(c.status)) ? 'data' : (isSup() && ['submitted', 'reviewing'].includes(c.status) ? 'data' : UI.tab || 'data'); UI.pend = []; render(); }
+function openCase(id){ if (UI.editBase && UI.editBase !== id) cancelEditBase(); UI.caseId = id; UI.setId = 'base'; const c = curCase(); UI.tab = (denCtx(c) && ['draft', 'needmore'].includes(c.status)) ? 'data' : (isSup() && ['submitted', 'reviewing'].includes(c.status) ? 'data' : UI.tab || 'data'); UI.pend = []; render(); }
 
 function renderMain(){
   if (!isM() && UI.tab === 'chat') UI.tab = 'data';
@@ -594,10 +600,10 @@ function renderMain(){
     <div id="tabBody">${UI.tab === 'dx' ? tabDx(c) : UI.tab === 'progress' ? tabProgress(c) : tabData(c)}</div>`;
 }
 function caseActions(c){
-  if (c.status === 'draft') return isDen() ? `<button class="mini" onclick="moreMenu('${c.id}', event)">…その他</button>` : '';
+  if (c.status === 'draft') return denCtx(c) ? `<button class="mini" onclick="moreMenu('${c.id}', event)">…その他</button>` : '';
   let prim = '';
-  if (isDen() && ['shared', 'treating'].includes(c.status) && !c.treatStartDate) prim = `<button class="primary" onclick="startTreat()">▶ 治療開始</button>`;
-  else if (isDen() && c.status === 'treating') prim = `<button class="primary" onclick="goReport()">📷 経過を送る</button>`;
+  if (denCtx(c) && ['shared', 'treating'].includes(c.status) && !c.treatStartDate) prim = `<button class="primary" onclick="startTreat()">▶ 治療開始</button>`;
+  else if (denCtx(c) && c.status === 'treating') prim = `<button class="primary" onclick="goReport()">📷 経過を送る</button>`;
   else if (isSup() && ['submitted', 'reviewing'].includes(c.status)) prim = `<button class="primary" onclick="UI.tab='dx';renderMain()">診断・治療方針を書く</button>`;
   return prim + `<button onclick="moreMenu('${c.id}', event)">…その他</button>`;
 }
@@ -606,9 +612,9 @@ function moreMenu(id, ev){
   if (c.status !== 'draft') it.push(['📑 説明資料（PDF）', `openDoc('${id}')`]);
   if (seeAll() && c.status !== 'draft') it.push(['📄 指導記録', `openRecord('${id}')`]);
   if (isSup() && c.status !== 'draft') it.push(['↓ 提出データをまとめてダウンロード', 'dlAll()'], ['📨 追加資料を依頼', 'askMore()']);
-  if (isDen() && c.status === 'treating' && c.treatStartDate) it.push(['🗓 治療開始日を直す・取り消す', 'startTreat(true)']);
-  if (!isDir() && c.status !== 'draft') it.push([c.archived ? '📂 アーカイブから戻す' : '🗄 アーカイブする（一覧から隠す）', `toggleArchive('${id}')`]);
-  if (isSup() || (isDen() && c.dentist === myDen())) it.push([c.status === 'draft' ? '🗑 この下書きを削除' : '🗑 この症例を削除', `delCase('${id}')`]);
+  if (denCtx(c) && c.status === 'treating' && c.treatStartDate) it.push(['🗓 治療開始日を直す・取り消す', 'startTreat(true)']);
+  if (!viewOnly(c) && c.status !== 'draft') it.push([c.archived ? '📂 アーカイブから戻す' : '🗄 アーカイブする（一覧から隠す）', `toggleArchive('${id}')`]);
+  if (isSup() || own(c)) it.push([c.status === 'draft' ? '🗑 この下書きを削除' : '🗑 この症例を削除', `delCase('${id}')`]);
   let m = $('#moreMenu'); if (!m){ m = document.createElement('div'); m.id = 'moreMenu'; document.body.appendChild(m); }
   m.innerHTML = it.map(([t, f]) => `<button onclick="$('#moreMenu').style.display='none';${f}">${t}</button>`).join('');
   if (isM()){ m.style.display = 'block'; m.style.left = '8px'; m.style.right = '8px'; m.style.top = 'auto'; m.style.bottom = 'calc(8px + env(safe-area-inset-bottom))'; return; }
@@ -639,7 +645,7 @@ function setLabel(c, st){
 function setName(c){ const P = cs(c); return P === c ? '初診時' : setLabel(c, P); }
 function setBar(c){
   const sets = sortedSets(c), cur = UI.setId && sets.some(x => x.id === UI.setId) ? UI.setId : 'base';
-  const canAdd = isDen() && c.status !== 'draft';
+  const canAdd = denCtx(c) && c.status !== 'draft';
   return `<div class="setBar">${[{id:'base', l:'初診時', d:c.submittedAt ? new Date(c.submittedAt).toISOString().slice(0, 10) : ''}].concat(sets.map(x => ({id:x.id, l:setLabel(c, x), d:x.date}))).map(x => `<button class="${cur === x.id ? 'on' : ''}" onclick="UI.setId='${x.id}';renderMain()">${esc(x.l)}${x.d ? `<small>${esc(x.d.replace(/-/g, '/'))}</small>` : ''}</button>`).join('')}
     ${canAdd ? `<button class="add" onclick="setForm()">＋ 資料を追加</button>` : ''}</div>`;
 }
@@ -647,7 +653,7 @@ function tabData(c){
   if (UI.setId && UI.setId !== 'base' && !(c.sets || []).some(x => x.id === UI.setId)) UI.setId = 'base';
   const P = cs(c);
   if (P === c) return setBar(c) + tabDataBase(c);
-  const edit = isDen();
+  const edit = denCtx(c);
   return setBar(c) + `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><div><b style="font-size:16px">${esc(setLabel(c, P))}</b> <span class="muted">${esc((P.date || '').replace(/-/g, '/'))}</span></div>
       <div class="row">${edit ? `<button class="mini" onclick="setForm('${P.id}')">日付・名前を直す</button><button class="mini danger" onclick="delSet('${P.id}')">削除</button><button class="mini primary" onclick="notifySet('${P.id}')">監修医に知らせる</button>` : `<button class="mini" onclick="dlAll()">↓ まとめてダウンロード</button>`}</div></div>
       ${edit ? `<label>メモ</label><textarea oninput="cs().note=this.value;curCase().updated=now();save()" placeholder="例：動的治療終了。保定装置を装着しました。">${esc(P.note || '')}</textarea>` : P.note ? `<div style="white-space:pre-wrap;margin-top:6px">${rich(P.note)}</div>` : ''}</div>
@@ -684,17 +690,17 @@ function notifySet(id){
   c.updated = now(); save(true); renderChat(); renderList(); alert('監修医に知らせました（チャットに送りました）');
 }
 function tabDataBase(c){
-  const pre = ['draft', 'needmore'].includes(c.status), editing = isDen() && !pre && UI.editBase === c.id;
-  const edit = isDen() && (pre || editing), miss = missing(c), tot = reqTotal(), req = c.requests || [];
+  const pre = ['draft', 'needmore'].includes(c.status), editing = denCtx(c) && !pre && UI.editBase === c.id;
+  const edit = denCtx(c) && (pre || editing), miss = missing(c), tot = reqTotal(), req = c.requests || [];
   let h = '';
-  if (!pre && isDen()) h += editing
+  if (!pre && denCtx(c)) h += editing
     ? `<div class="card submitBar editBar"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>✎ 提出した内容を編集中</b><span class="row"><button onclick="cancelEditBase()">やめる（元に戻す）</button><button class="primary" onclick="finishEditBase()">編集を保存</button></span></div>
         <div class="muted" style="font-size:12px;margin-top:4px">保存すると、監修医の画面に「編集済み」と日時が出て、チャットにも何を直したかが届きます。</div></div>`
     : `<div class="row" style="justify-content:flex-end;margin-bottom:8px">${edRecent(c) ? editedTag(c) : ''}<button onclick="startEditBase()">✎ 提出した内容を編集</button></div>`;
   else if (edRecent(c)) h += `<div class="row" style="justify-content:flex-end;margin-bottom:8px">${editedTag(c)}</div>`;
-  if (isDen() && c.status === 'needmore') h += `<div class="alert warn"><b>監修医から追加資料の依頼があります。</b><br>${req.map(k => esc(PHOTO_NAME[k] || k)).join('、')}${c.reqNote ? `<br>${esc(c.reqNote)}` : ''}<br>黄色の枠の資料を入れて「再提出」を押してください。</div>`;
+  if (denCtx(c) && c.status === 'needmore') h += `<div class="alert warn"><b>監修医から追加資料の依頼があります。</b><br>${req.map(k => esc(PHOTO_NAME[k] || k)).join('、')}${c.reqNote ? `<br>${esc(c.reqNote)}` : ''}<br>黄色の枠の資料を入れて「再提出」を押してください。</div>`;
   if (seeAll() && c.status !== 'draft' && miss.length) h += `<div class="alert warn"><b>⚠ 足りない資料があるまま提出されています（${miss.length}件）</b><br>${miss.map(esc).join('、')}${c.missingReason ? `<br>理由：${esc(c.missingReason)}` : ''}</div>`;
-  if (isDen() && !['draft', 'needmore'].includes(c.status) && miss.length) h += `<div class="alert warn">足りない資料があるまま提出しています：${miss.map(esc).join('、')}</div>`;
+  if (denCtx(c) && !['draft', 'needmore'].includes(c.status) && miss.length) h += `<div class="alert warn">足りない資料があるまま提出しています：${miss.map(esc).join('、')}</div>`;
   if (isSup() && c.status === 'needmore') h += `<div class="alert warn">追加資料を依頼中です：${req.map(k => esc(PHOTO_NAME[k] || k)).join('、')}</div>`;
   if (edit && pre){
     h += `<div class="card submitBar"><div class="row" style="justify-content:space-between"><b>提出に必要な項目</b><span class="${miss.length ? '' : 'muted'}">${tot - miss.length} / ${tot}</span></div>
@@ -787,7 +793,7 @@ async function bulkAdd(fs){
   if (fs.length) alert('空いている枠に、ファイル名の順で入れました。違う枠に入ったものは、正しい枠にドラッグし直してください。');
 }
 document.addEventListener('dragover', e => { if (e.target.closest && !e.target.closest('.slot, .cin, #chatPane')) e.preventDefault(); });
-document.addEventListener('drop', e => { if (e.defaultPrevented) return; const c = curCase(); if (!c || !isDen() || (cs(c) === c && !['draft', 'needmore'].includes(c.status) && UI.editBase !== c.id) || UI.tab !== 'data' || (e.target.closest && e.target.closest('#chatPane'))) return; e.preventDefault(); const all = [...e.dataTransfer.files], sc = all.filter(isScanFile), fs = all.filter(f => f.type.startsWith('image/')); if (sc.length) addScans(sc); if (fs.length && !(e.target.closest && e.target.closest('#exCard'))) bulkAdd(fs); else if (fs.length) addExtras(fs); });
+document.addEventListener('drop', e => { if (e.defaultPrevented) return; const c = curCase(); if (!c || !denCtx(c) || (cs(c) === c && !['draft', 'needmore'].includes(c.status) && UI.editBase !== c.id) || UI.tab !== 'data' || (e.target.closest && e.target.closest('#chatPane'))) return; e.preventDefault(); const all = [...e.dataTransfer.files], sc = all.filter(isScanFile), fs = all.filter(f => f.type.startsWith('image/')); if (sc.length) addScans(sc); if (fs.length && !(e.target.closest && e.target.closest('#exCard'))) bulkAdd(fs); else if (fs.length) addExtras(fs); });
 
 function newCase(){
   const c = {id:uid(), dentist:myDen(), status:'draft', info:{}, photos:{}, dx:{}, reports:[], requests:[], created:now(), updated:now()};
@@ -1045,7 +1051,7 @@ function shareDx(){
 function treatStart(c){ if (c.treatStartDate) return c.treatStartDate; const ds = (c.reports || []).map(r => r.date).sort(); return ds[0] || ''; }
 const monthsFrom = (a, b) => a && b ? Math.max(0, (new Date(b) - new Date(a)) / (30.44 * 864e5)) : null;
 function tabProgress(c){
-  const canAdd = isDen() && ['shared', 'treating'].includes(c.status), reps = c.reports.slice().sort((a, b) => b.date.localeCompare(a.date)), st = treatStart(c);
+  const canAdd = denCtx(c) && ['shared', 'treating'].includes(c.status), reps = c.reports.slice().sort((a, b) => b.date.localeCompare(a.date)), st = treatStart(c);
   const last = reps[0] || {};
   const form = canAdd ? `<div class="card"><h3>経過報告を送る</h3>
       <div class="grid3"><div><label>来院日</label><input type="date" id="rpDate" value="${new Date().toISOString().slice(0, 10)}"></div>
@@ -1060,11 +1066,11 @@ function tabProgress(c){
   const list = reps.length ? reps.map(r => { const m = monthsFrom(st, r.date), cm = r.comments || [];
     return `<div class="rep" id="rep_${r.id}"><div class="repH"><span class="rt">${esc(r.date.replace(/-/g, '/'))}</span>${st && r.date < st ? '<span class="mo pre">開始前</span>' : m != null ? `<span class="mo">${m < 0.3 ? '装置装着' : m.toFixed(1) + 'か月'}</span>` : ''}
         ${r.wireU ? `<span class="wchip">上 ${esc(r.wireU)}</span>` : ''}${r.wireL ? `<span class="wchip">下 ${esc(r.wireL)}</span>` : ''}<span style="flex:1"></span><span class="muted" style="font-size:12px">${esc(denName(c.dentist))}</span>
-        ${isDen() ? `<button class="mini danger" title="この報告を削除" onclick="rpDel('${r.id}')">削除</button>` : ''}</div>
-      ${r.text ? `<div style="white-space:pre-wrap;margin-top:4px">${rich(r.text)}</div>` : ''}${r.photos.length ? `<div class="thumbs">${r.photos.map((p, i) => `<span class="thW"><img src="${p}" onclick="lightbox(this.src)">${isDir() ? '' : `<button class="annB" title="線・丸・文字を書き込む" onclick="annRep('${r.id}',${i})">✎</button>`}${(r.annBy || {})[i] ? `<span class="annTag" title="書き込み：${esc(r.annBy[i].by)} ${fmtT(r.annBy[i].ts)}">✎ ${esc(r.annBy[i].by)}</span>` : ''}</span>`).join('')}</div>` : ''}
+        ${denCtx(c) ? `<button class="mini danger" title="この報告を削除" onclick="rpDel('${r.id}')">削除</button>` : ''}</div>
+      ${r.text ? `<div style="white-space:pre-wrap;margin-top:4px">${rich(r.text)}</div>` : ''}${r.photos.length ? `<div class="thumbs">${r.photos.map((p, i) => `<span class="thW"><img src="${p}" onclick="lightbox(this.src)">${viewOnly(c) ? '' : `<button class="annB" title="線・丸・文字を書き込む" onclick="annRep('${r.id}',${i})">✎</button>`}${(r.annBy || {})[i] ? `<span class="annTag" title="書き込み：${esc(r.annBy[i].by)} ${fmtT(r.annBy[i].ts)}">✎ ${esc(r.annBy[i].by)}</span>` : ''}</span>`).join('')}</div>` : ''}
       <div class="cmts">${cm.map(x => `<div class="cmt ${x.role}"><b>${esc(x.name)}</b><span class="muted">${fmtT(x.ts)}</span>${x.editedAt && !x.deleted ? '<span class="edM">（編集済み）</span>' : ''}${isMine(x) && seenBy(c, x.ts) ? '<span class="rd">既読</span>' : ''}${isMine(x) && !x.deleted && canFix(x) ? `<span class="fixOps"><button onclick="fixMsg('c','${x.id}','${r.id}')">編集</button><button onclick="delMsg('c','${x.id}','${r.id}')">削除</button></span>` : ''}<div class="${x.deleted ? 'delB' : ''}">${x.deleted ? 'コメントは削除されました' : rich(x.text)}</div></div>`).join('')}
-        ${isDir() ? '' : `<div class="cmtIn"><input placeholder="${isSup() ? 'この経過への指導・コメント' : 'この経過について相談・コメント'}（Enterで送信）" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();addCmt('${r.id}',this)}"><button class="mini palB" title="歯式を入れる" onclick="openPal(this.previousElementSibling)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button><button class="mini" onclick="addCmt('${r.id}',this.parentNode.querySelector('input'))">送信</button></div>`}</div></div>`; }).join('')
-    : `<div class="muted">${canAdd ? 'まだ経過報告はありません。→ 上の欄に処置内容と写真を入れて「送る」' : isDen() ? 'まだ経過報告はありません。→ 治療方針が共有されたら「▶ 治療開始」を押して、来院ごとに送ってください' : '方針が共有されて治療が始まると、先生から経過報告が届きます。'}</div>`;
+        ${viewOnly(c) ? '' : `<div class="cmtIn"><input placeholder="${isSup() ? 'この経過への指導・コメント' : 'この経過について相談・コメント'}（Enterで送信）" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();addCmt('${r.id}',this)}"><button class="mini palB" title="歯式を入れる" onclick="openPal(this.previousElementSibling)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button><button class="mini" onclick="addCmt('${r.id}',this.parentNode.querySelector('input'))">送信</button></div>`}</div></div>`; }).join('')
+    : `<div class="muted">${canAdd ? 'まだ経過報告はありません。→ 上の欄に処置内容と写真を入れて「送る」' : denCtx(c) ? 'まだ経過報告はありません。→ 治療方針が共有されたら「▶ 治療開始」を押して、来院ごとに送ってください' : '方針が共有されて治療が始まると、先生から経過報告が届きます。'}</div>`;
   return form + strip + `<div class="card"><h3>経過の記録${reps.length ? `<span class="muted" style="font-weight:400;font-size:12.5px">　${reps.length}回${st ? '・開始から ' + monthsFrom(st, reps[0].date).toFixed(1) + 'か月' : ''}</span>` : ''}</h3>${list}</div>`;
 }
 function addCmt(rid, inp){
@@ -1090,17 +1096,17 @@ function renderChat(){
   const c = curCase(), el = $('#chatPane');
   if (!c){ el.innerHTML = `<div class="chd">チャット</div><div class="empty">症例を選ぶと、その症例のチャットが出ます。</div>`; return; }
   const keep = $('#chatIn') ? $('#chatIn').value : '', hadFocus = document.activeElement && document.activeElement.id === 'chatIn', selS = hadFocus ? document.activeElement.selectionStart : 0, mscroll = $('#msgs') ? $('#msgs').scrollTop : null, atBottom = $('#msgs') ? $('#msgs').scrollHeight - $('#msgs').scrollTop - $('#msgs').clientHeight < 40 : true;
-  el.ondragover = e => { if (isDir() || c.status === 'draft' || ![...(e.dataTransfer.types || [])].includes('Files')) return; e.preventDefault(); el.classList.add('drag'); };
+  el.ondragover = e => { if (viewOnly(c) || c.status === 'draft' || ![...(e.dataTransfer.types || [])].includes('Files')) return; e.preventDefault(); el.classList.add('drag'); };
   el.ondragleave = e => { if (!el.contains(e.relatedTarget)) el.classList.remove('drag'); };
-  el.ondrop = e => { el.classList.remove('drag'); if (isDir() || c.status === 'draft') return; chatDrop(e); };
-  const msgs = S.msgs[c.id] || [], meRole = isSup() ? 'sup' : isDen() ? 'den' : '-', other = isSup() ? denName(c.dentist) : SUP_NAME;
+  el.ondrop = e => { el.classList.remove('drag'); if (viewOnly(c) || c.status === 'draft') return; chatDrop(e); };
+  const msgs = S.msgs[c.id] || [], meRole = isSup() ? 'sup' : denCtx(c) ? 'den' : '-', other = isSup() ? denName(c.dentist) : SUP_NAME;
   el.innerHTML = `<div class="chd">${esc(pname(c))}<small>${esc(other)}</small></div>
     <div class="msgs" id="msgs">${msgs.length ? msgs.map(m => m.role === 'sys' ? `<div class="msg sys"><div class="b">${esc(m.text)}・${fmtT(m.ts)}</div></div>`
       : m.deleted ? `<div class="msg ${m.role === meRole ? 'me' : ''}"><div class="who">${esc(m.name)}・${fmtT(m.ts)}</div><div class="b delB">メッセージは削除されました</div></div>`
-      : `<div class="msg ${m.role === meRole ? 'me' : ''}"><div class="who">${esc(m.name)}・${fmtT(m.ts)}${m.editedAt ? ' <span class="edM">（編集済み）</span>' : ''}${m.role === meRole && seenBy(c, m.ts) ? ' <span class="rd">既読</span>' : ''}${m.role === meRole && canFix(m) ? `<span class="fixOps"><button onclick="fixMsg('m','${m.id}')">編集</button><button onclick="delMsg('m','${m.id}')">削除</button></span>` : ''}</div><div class="bw"><div class="b">${rich(m.text)}${(m.imgs || []).map((p, i) => `<img src="${p}" onclick="lightbox(S.msgs['${c.id}'].find(x=>x.id==='${m.id}').imgs[${i}])">`).join('')}</div>${isDir() ? '' : `<button class="rxBtn" title="👍 ✅ 🙏 で返す" onclick="event.stopPropagation();UI.rxOpen=UI.rxOpen==='${m.id}'?null:'${m.id}';renderChat()">☺＋</button>`}${UI.rxOpen === m.id ? rxBar(m) : ''}</div>${rxChips(m)}</div>`).join('')
+      : `<div class="msg ${m.role === meRole ? 'me' : ''}"><div class="who">${esc(m.name)}・${fmtT(m.ts)}${m.editedAt ? ' <span class="edM">（編集済み）</span>' : ''}${m.role === meRole && seenBy(c, m.ts) ? ' <span class="rd">既読</span>' : ''}${m.role === meRole && canFix(m) ? `<span class="fixOps"><button onclick="fixMsg('m','${m.id}')">編集</button><button onclick="delMsg('m','${m.id}')">削除</button></span>` : ''}</div><div class="bw"><div class="b">${rich(m.text)}${(m.imgs || []).map((p, i) => `<img src="${p}" onclick="lightbox(S.msgs['${c.id}'].find(x=>x.id==='${m.id}').imgs[${i}])">`).join('')}</div>${viewOnly(c) ? '' : `<button class="rxBtn" title="👍 ✅ 🙏 で返す" onclick="event.stopPropagation();UI.rxOpen=UI.rxOpen==='${m.id}'?null:'${m.id}';renderChat()">☺＋</button>`}${UI.rxOpen === m.id ? rxBar(m) : ''}</div>${rxChips(m)}</div>`).join('')
       : `<div class="empty" style="padding:20px">まだメッセージはありません。</div>`}</div>
     ${UI.pend.length ? `<div class="pend">${UI.pend.map((p, i) => `<span><img src="${p}"><button onclick="UI.pend.splice(${i},1);renderChat()">×</button></span>`).join('')}</div>` : ''}
-    ${isDir() ? `<div class="cin muted" style="font-size:12.5px">院長は閲覧のみです。</div>` : c.status === 'draft' ? `<div class="cin muted" style="font-size:12.5px">提出すると、監修医とチャットできます。</div>` : `<div class="cin"><button class="att attImg" title="写真を添付（ドラッグ＆ドロップでもOK）" onclick="chatAttach()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg></button><button class="att palB" title="歯式を入れる" onclick="openPal($('#chatIn'))"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button>
+    ${viewOnly(c) ? `<div class="cin muted" style="font-size:12.5px">ほかの先生の症例は閲覧のみです。</div>` : c.status === 'draft' ? `<div class="cin muted" style="font-size:12.5px">提出すると、監修医とチャットできます。</div>` : `<div class="cin"><button class="att attImg" title="写真を添付（ドラッグ＆ドロップでもOK）" onclick="chatAttach()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg></button><button class="att palB" title="歯式を入れる" onclick="openPal($('#chatIn'))"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button>
       <textarea id="chatIn" rows="1" placeholder="予約・連絡など（治療の指導・相談は経過へのコメントへ）" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendMsg()}"></textarea><button class="primary" onclick="sendMsg()">送信</button></div>`}`;
   const t = $('#chatIn'); if (t){ t.value = keep; if (hadFocus){ t.focus(); t.setSelectionRange(selS, selS); } }
   if (atBottom || mscroll == null) scrollChat(); else $('#msgs').scrollTop = mscroll;
@@ -1158,14 +1164,14 @@ function palInsert(){
   el.dispatchEvent(new Event('input'));
 }
 /* --- 既読 --- */
-function isMine(x){ return x.role === (isSup() ? 'sup' : isDen() ? 'den' : '-'); }
+function isMine(x){ return x.role === (isSup() ? 'sup' : denCtx(curCase()) ? 'den' : '-'); }
 function seenBy(c, ts){ const k = otherReadKey(c); return k && ((S.read[k] || {})[c.id] || 0) >= ts; }
 
 /* --- 通知（ベル・画面の通知・デスクトップ通知） --- */
 function myEvents(){
-  if (isDir()) return [];
+  
   const me = isSup() ? 'sup' : 'den', out = [];
-  for (const c of visibleCases()){
+  for (const c of visibleCases()){ if (viewOnly(c)) continue;
     const last = (S.read[readKey()] || {})[c.id] || 0, pid = pname(c);
     (S.msgs[c.id] || []).forEach(m => { if (m.role !== me && m.role !== 'sys') out.push({c, ts:m.ts, who:m.name, text:m.text || '（写真）', tab:null, unread:m.ts > last, pid});
       else if (m.role === 'sys' && !m.text.startsWith(myName())) out.push({c, ts:m.ts, who:'', text:m.text, tab:null, unread:false, sys:true, pid}); });
@@ -1177,7 +1183,7 @@ function myEvents(){
 const plain = t => String(t || '').replace(PAL_RE, (m, code) => palPlain(palParse(code))).replace(PAL_RE2, (m, t2) => t2);
 function renderBell(){
   const b = $('#bellBtn'); if (!b) return;
-  b.style.display = isDir() ? 'none' : '';
+  b.style.display = (isDir() && !dirAsks()) ? 'none' : '';
   const n = myEvents().filter(e => e.unread).length;
   b.querySelector('.bn').textContent = n || ''; b.querySelector('.bn').style.display = n ? '' : 'none';
 }
@@ -1343,7 +1349,7 @@ function drawStats(){
 /* --- ダッシュボード（監修医・院長：症例を選んでいないとき） --- */
 function dashboard(){
   const cs_ = visibleCases(), cnt = p => cs_.filter(c => phaseOf(c) === p && c.status !== 'draft').length;
-  return `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0;border:none;padding:0">${isDir() ? '院長用の一覧（閲覧のみ）' : '全体の状況'}</h3><span class="row"><button onclick="openStats()">📊 新規相談の件数</button><button onclick="openRecord(null)">📄 月次の指導記録</button></span></div>
+  return `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0;border:none;padding:0">${isDir() ? '院長用の一覧' : '全体の状況'}</h3><span class="row"><button onclick="openStats()">📊 新規相談の件数</button><button onclick="openRecord(null)">📄 月次の指導記録</button></span></div>
       <div class="dashChips">${PHASES.map(p => `<div><b>${cnt(p)}</b><span>${p === 'その他' ? 'その他' : p}</span></div>`).join('')}</div></div>
     <div class="card"><table class="dashTab"><tr><th>患者</th><th>担当</th><th>ステータス</th><th>治療開始から</th><th>最近の動き</th></tr>
       ${cs_.map(c => { const last = Math.max(c.updated || 0, ...(S.msgs[c.id] || []).map(m => m.ts)); return `<tr onclick="openCase('${c.id}')"><td><b>${esc(pname(c))}</b>${c.info.pid ? `<small class="pidS">${esc(c.info.pid)}</small>` : ''}</td><td>${esc(denName(c.dentist))}</td><td>${c.status === 'draft' ? '下書き' : esc(phaseText(c))}${c.status === 'needmore' ? '（追加資料待ち）' : ''}</td><td>${c.treatStartDate ? treatMonths(c).toFixed(1) + 'か月' : '—'}</td><td>${fmtT(last)}</td></tr>`; }).join('')}</table></div>`;
@@ -1404,10 +1410,10 @@ const rxWho = k => k === 'sup' ? SUP_NAME : denName(k.slice(4));
 function rxBar(m){ return `<div class="rxBar" onclick="event.stopPropagation()">${RX.map(e => `<button onclick="toggleRx('${m.id}','${e}')">${e}</button>`).join('')}${RX_KAO.map(e => `<button class="kao" onclick="toggleRx('${m.id}','${e.replace(/'/g, "\\'")}')">${esc(e)}</button>`).join('')}</div>`; }
 function rxChips(m){
   const r = m.reacts || {}, ks = Object.keys(r).filter(e => r[e].length); if (!ks.length) return '';
-  return `<div class="rxChips">${ks.map(e => `<button class="${r[e].includes(readKey()) ? 'mine' : ''}" title="${esc(r[e].map(rxWho).join('、'))}" ${isDir() ? 'disabled' : `onclick="toggleRx('${m.id}','${e.replace(/'/g, "\\'")}')"`}>${esc(e)}${r[e].length > 1 ? ` <b>${r[e].length}</b>` : ''}</button>`).join('')}</div>`;
+  return `<div class="rxChips">${ks.map(e => `<button class="${r[e].includes(readKey()) ? 'mine' : ''}" title="${esc(r[e].map(rxWho).join('、'))}" ${viewOnly(curCase()) ? 'disabled' : `onclick="toggleRx('${m.id}','${e.replace(/'/g, "\\'")}')"`}>${esc(e)}${r[e].length > 1 ? ` <b>${r[e].length}</b>` : ''}</button>`).join('')}</div>`;
 }
 function toggleRx(id, e){
-  if (isDir()) return; const c = curCase(), m = (S.msgs[c.id] || []).find(x => x.id === id); if (!m) return;
+  if (viewOnly(curCase())) return; const c = curCase(), m = (S.msgs[c.id] || []).find(x => x.id === id); if (!m) return;
   const r = m.reacts = m.reacts || {}, me = readKey(); r[e] = r[e] || [];
   r[e] = r[e].includes(me) ? r[e].filter(x => x !== me) : [...r[e], me]; if (!r[e].length) delete r[e];
   m.rxAt = now(); UI.rxOpen = null; save(true); renderChat();

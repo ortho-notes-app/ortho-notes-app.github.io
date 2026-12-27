@@ -1,7 +1,7 @@
 rules_version = '2';
 // Ortho Notes Link：Firestore のセキュリティルール
 // ・医院のメンバーだけが、その医院のデータを読める（担当医は自分の症例だけ、監修医・院長は全症例）
-// ・院長は閲覧のみ。中身はすべて端末で暗号化された文字列（enc）なので、ここでは「誰が読めるか」だけを決める
+// ・院長は全症例を閲覧でき、自分の症例は担当医と同じように相談できる。中身はすべて端末で暗号化された文字列（enc）なので、ここでは「誰が読めるか」だけを決める
 // ・新しい医院を作れるのは、下の OWNER_EMAILS に書いたアカウントだけ
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -13,7 +13,7 @@ service cloud.firestore {
     function isMember(cid) { return signedIn() && exists(memberPath(cid)); }
     function role(cid) { return get(memberPath(cid)).data.role; }
     function isSup(cid) { return isMember(cid) && role(cid) == 'sup'; }
-    function canWrite(cid) { return isMember(cid) && role(cid) in ['sup', 'den']; }
+    function canWrite(cid) { return isMember(cid) && role(cid) in ['sup', 'den', 'dir']; }   // 監修医以外は自分の症例だけ（下の各ルールで den == 自分 を確かめる）
     function seesAll(cid) { return role(cid) in ['sup', 'dir']; }
     function invite() { return get(/databases/$(database)/documents/invites/$(myEmail())).data; }
 
