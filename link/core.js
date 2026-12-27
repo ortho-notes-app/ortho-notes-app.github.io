@@ -439,7 +439,7 @@ function openAccount(){
     <div class="acList">
       <button onclick="renameSelf()">✏ 自分の表示名を変える</button>
       ${isSup() ? `<button onclick="openMembers()">👥 メンバーと招待</button>` : ''}
-      ${seeAll() ? `<button onclick="closeModal();openFin()">💴 売上・報酬</button><button onclick="closeModal();openStats()">📊 新規相談の件数</button><button onclick="closeModal();openRecord(null)">📄 月次の指導記録</button>` : ''}
+      ${seeAll() ? `<button onclick="closeModal();openFin()">💴 売上・報酬</button><button onclick="closeModal();openAna()">📈 分析</button><button onclick="closeModal();openStats()">📊 新規相談の件数</button><button onclick="closeModal();openRecord(null)">📄 月次の指導記録</button>` : ''}
       ${isOff() ? '' : `<button onclick="closeModal();openNotifSettings()">⚙ 通知の設定</button>`}
       ${isSup() ? `<button onclick="openChangePass()">🔑 合言葉を変える</button>` : ''}
       ${others.length ? others.map(id => `<button onclick="closeModal();switchClinic('${esc(id)}')">🏥 ${esc(LINK.clinics[id])} に切り替える</button>`).join('') : ''}
