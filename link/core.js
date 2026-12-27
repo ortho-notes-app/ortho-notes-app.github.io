@@ -521,7 +521,7 @@ async function saveOffPass(){
   gmsg('設定しています…'); await guard(async () => { await setOffPass(p1); openMembers(); });
 }
 /* 売上・報酬の設定（検査代・歩合）は医院の設定に置き、事務・監修医が直せる */
-function finSetGet(){ return Object.assign({exam:0, rate:25}, (LINK.clinic && LINK.clinic.finSet) || {}); }
+function finSetGet(){ return Object.assign({exam:44000, rate:25}, (LINK.clinic && LINK.clinic.finSet) || {}); }
 function finSetPut(v){ LINK.clinic.finSet = v; fire(BE.set(`clinics/${LINK.cid}`, {finSet:v}, true)); }
 function alertMsg(t){ $('#modalIn').innerHTML = `<p>${esc(t)}</p><div class="row" style="justify-content:flex-end"><button class="primary" onclick="closeModal()">OK</button></div>`; openModal(); }
 

@@ -1378,7 +1378,7 @@ let FIN = null;
 const numOf = v => { const s = String(v == null ? '' : v).replace(/[^\d.]/g, ''); return s === '' ? null : Number(s); };
 const fmtNum = v => { const n = numOf(v); return n == null ? '' : n.toLocaleString('ja-JP'); };
 const yen = n => n == null ? '—' : '¥' + Math.round(n).toLocaleString('ja-JP');
-function finSetGet(){ return Object.assign({exam:0, rate:25}, S.finSet || {}); }
+function finSetGet(){ return Object.assign({exam:44000, rate:25}, S.finSet || {}); }
 function finSetPut(v){ S.finSet = v; save(); }
 const canEditFin = () => isOff() || isSup();
 function finSum(c){ const d = c.dx || {}; return {name:c.info.name || '', pid:c.info.pid || '', dentist:c.dentist, submittedAt:c.submittedAt || 0, dxAt:d.firstSharedAt || d.sharedAt || 0, startDate:c.treatStartDate || '', planFee:numOf(d.fee), archived:!!c.archived}; }
