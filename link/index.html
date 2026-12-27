@@ -437,14 +437,14 @@ body.gated > header, body.gated > #mhead, body.gated > .app, body.gated > .mAct{
 'use strict';
 /* ====== 定義 ====== */
 let DENTISTS = [];   // 医院のメンバー（担当医）から作る
-let SUP_NAME = '監修医';
+let SUP_NAME = '矯正医';
 const PHOTO_GROUPS = [
   {t:'顔貌写真', items:[['fF', '正面', 1], ['fS', '側貌', 1], ['fSm', 'スマイル', 1]]},
   {t:'口腔内写真', items:[['iF', '正面', 1], ['iR', '右側方', 1], ['iL', '左側方', 1], ['iU', '上顎咬合面', 1], ['iLo', '下顎咬合面', 1]]},
   {t:'レントゲン', items:[['pano', 'パノラマ', 1], ['ceph', 'セファロ側面', 1], ['cephPA', 'セファロ正面', 0]]},
 ];
 const PHOTO_NAME = {}; PHOTO_GROUPS.forEach(g => g.items.forEach(([k, n]) => { PHOTO_NAME[k] = g.t.replace('写真', '') + '・' + n; }));
-const TEXT_FIELDS = [['name', '患者氏名', 1], ['pid', '患者ID（カルテ番号など）', 0], ['age', '年齢', 1], ['sex', '性別', 1], ['cc', '主訴', 1], ['history', '既往歴・全身疾患・服薬', 0], ['habits', '習癖・その他の所見', 0], ['question', '監修医に相談したいこと', 1]];
+const TEXT_FIELDS = [['name', '患者氏名', 1], ['pid', '患者ID（カルテ番号など）', 0], ['age', '年齢', 1], ['sex', '性別', 1], ['cc', '主訴', 1], ['history', '既往歴・全身疾患・服薬', 0], ['habits', '習癖・その他の所見', 0], ['question', '矯正医に相談したいこと', 1]];
 const PHASES = ['相談待ち', '診断待ち', '治療開始待ち', 'Leveling中', '牽引中', 'AR中', 'Detailing中', '保定中', 'その他'];
 const PHASE_CLS = {'相談待ち':'p0', '診断待ち':'p1', '治療開始待ち':'p2', 'Leveling中':'p3', '牽引中':'p4', 'AR中':'p5', 'Detailing中':'p6', '保定中':'p7', 'その他':'p8'};
 const phaseOf = c => (c.status !== 'treating' ? ({submitted:'相談待ち', needmore:'相談待ち', reviewing:'診断待ち', shared:'治療開始待ち'})[c.status] : null) || c.phase || ({submitted:'相談待ち', needmore:'相談待ち', reviewing:'診断待ち', shared:'治療開始待ち', treating:'Leveling中'})[c.status] || '相談待ち';
@@ -496,7 +496,7 @@ const isOff = () => ROLE === 'off';   // 事務：売上・報酬だけを見る
 const seeAll = () => isSup() || isDir();
 const DIR_SELF = () => (LINK.user && LINK.user.uid) || 'dir';   // 院長が自分の症例を出すときの担当医ID（完成版はログイン中のuid）
 const myDen = () => ROLE.startsWith('den:') ? ROLE.slice(4) : isDir() ? DIR_SELF() : null;
-const canAsk = () => isDen() || isDir();             // 監修医に症例を相談できる（院長も）
+const canAsk = () => isDen() || isDir();             // 矯正医に症例を相談できる（院長も）
 const own = c => !!c && canAsk() && c.dentist === myDen();
 const denCtx = c => isDen() || own(c);               // この症例では担当医として操作する
 const viewOnly = c => isDir() && !own(c);            // 院長が、ほかの先生の症例を見ているとき
@@ -572,8 +572,8 @@ function todos(c){
     (c.reports || []).forEach(r => { const cm = (r.comments || []).filter(x => !x.deleted), lastSup = Math.max(0, ...cm.filter(x => x.role === 'sup').map(x => x.ts)), lastDen = Math.max(r.ts || 0, ...cm.filter(x => x.role === 'den').map(x => x.ts));
       if (lastDen > lastSup) t.push({k:'progress', s:`${r.date.replace(/-/g, '/')}の経過報告に未返信`, a:'経過タブでコメント・指導', rid:r.id}); });
   } else if (denCtx(c)){
-    if (c.status === 'draft') t.push({k:'data', s:'まだ提出していません', a:'資料をそろえて「監修医に提出する」'});
-    if (c.status === 'needmore') t.push({k:'data', s:'監修医から追加資料の依頼', a:'黄色の枠の資料を入れて「再提出」'});
+    if (c.status === 'draft') t.push({k:'data', s:'まだ提出していません', a:'資料をそろえて「矯正医に提出する」'});
+    if (c.status === 'needmore') t.push({k:'data', s:'矯正医から追加資料の依頼', a:'黄色の枠の資料を入れて「再提出」'});
     if (c.status === 'shared' && !c.treatStartDate) t.push({k:'dx', s:'治療方針が共有されました', a:'患者さんに説明して「▶ 治療開始」'});
   }
   return t;
@@ -623,7 +623,7 @@ function renderMain(){
   const c = curCase(), el = $('#mainPane');
   if (!c && seeAll()){ el.innerHTML = dashboard(); return; }
   if (!c){ el.innerHTML = `<div class="empty"><h3 style="color:var(--navy)">${esc(myName())}としてログイン中</h3><p>左の一覧から症例を選んでください。</p>
-      <p class="muted" style="max-width:520px;margin:12px auto;line-height:1.8">試し方：右上の「もう一方の役を別タブで開く」で、先生役と監修医役の画面を2つ並べてください。片方でチャットを送ったり提出したりすると、もう片方にすぐ反映されます。</p></div>`; return; }
+      <p class="muted" style="max-width:520px;margin:12px auto;line-height:1.8">試し方：右上の「もう一方の役を別タブで開く」で、先生役と矯正医役の画面を2つ並べてください。片方でチャットを送ったり提出したりすると、もう片方にすぐ反映されます。</p></div>`; return; }
   const tabs = [['data', '提出データ'], ['dx', isM() ? '方針' : '診断・治療方針'], ['progress', `経過${c.reports.length ? `（${c.reports.length}）` : ''}`]].concat(isM() ? [['chat', `チャット${unread(c) ? ` 🔴${unread(c)}` : ''}`]] : []);
   el.innerHTML = `<div class="chead"><h2>${esc(pname(c))}${c.info.name && c.info.pid ? `<small class="pidS">${esc(c.info.pid)}</small>` : ''}</h2>${phaseSel(c)}
       <span class="muted">${esc(denName(c.dentist))}${c.submittedAt ? '・提出 ' + fmtD(c.submittedAt) : ''}</span>${treatChip(c)}<span style="flex:1"></span>${caseActions(c)}</div>
@@ -687,7 +687,7 @@ function tabData(c){
   if (P === c) return setBar(c) + tabDataBase(c);
   const edit = denCtx(c);
   return setBar(c) + `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><div><b style="font-size:16px">${esc(setLabel(c, P))}</b> <span class="muted">${esc((P.date || '').replace(/-/g, '/'))}</span></div>
-      <div class="row">${edit ? `<button class="mini" onclick="setForm('${P.id}')">日付・名前を直す</button><button class="mini danger" onclick="delSet('${P.id}')">削除</button><button class="mini primary" onclick="notifySet('${P.id}')">監修医に知らせる</button>` : `<button class="mini" onclick="dlAll()">↓ まとめてダウンロード</button>`}</div></div>
+      <div class="row">${edit ? `<button class="mini" onclick="setForm('${P.id}')">日付・名前を直す</button><button class="mini danger" onclick="delSet('${P.id}')">削除</button><button class="mini primary" onclick="notifySet('${P.id}')">矯正医に知らせる</button>` : `<button class="mini" onclick="dlAll()">↓ まとめてダウンロード</button>`}</div></div>
       ${edit ? `<label>メモ</label><textarea oninput="cs().note=this.value;curCase().updated=now();save()" placeholder="例：動的治療終了。保定装置を装着しました。">${esc(P.note || '')}</textarea>` : P.note ? `<div style="white-space:pre-wrap;margin-top:6px">${rich(P.note)}</div>` : ''}</div>
     <div class="card"><h3>写真・レントゲン</h3>${edit ? `<div class="muted" style="margin-bottom:6px">この時点の写真を入れてください（枠を押す・ドラッグ・<button class="mini" onclick="pickBulk()">まとめて追加…</button>）。全部そろっていなくても大丈夫です。</div>` : ''}
       ${PHOTO_GROUPS.map(g => `<div class="grpT">${g.t}</div><div class="slots g3">${g.items.map(([k, n]) => slotHtml(c, k, n, 0, edit, false)).join('')}</div>`).join('')}</div>`
@@ -719,7 +719,7 @@ function delSet(id){ const c = curCase(), st = c.sets.find(x => x.id === id); if
 function notifySet(id){
   const c = curCase(), st = c.sets.find(x => x.id === id), n = Object.keys(st.photos || {}).length + (st.extras || []).length, ns = (st.scans || []).length;
   (S.msgs[c.id] = S.msgs[c.id] || []).push({id:uid(), role:'den', name:myName(), text:`「${setLabel(c, st)}」（${st.date.replace(/-/g, '/')}）の資料を追加しました。\n写真 ${n}枚${ns ? `・3Dデータ ${ns}件` : ''}`, ts:now()});
-  c.updated = now(); save(true); renderChat(); renderList(); alert('監修医に知らせました（チャットに送りました）');
+  c.updated = now(); save(true); renderChat(); renderList(); alert('矯正医に知らせました（チャットに送りました）');
 }
 function tabDataBase(c){
   const pre = ['draft', 'needmore'].includes(c.status), editing = denCtx(c) && !pre && UI.editBase === c.id;
@@ -727,10 +727,10 @@ function tabDataBase(c){
   let h = '';
   if (!pre && denCtx(c)) h += editing
     ? `<div class="card submitBar editBar"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>✎ 提出した内容を編集中</b><span class="row"><button onclick="cancelEditBase()">やめる（元に戻す）</button><button class="primary" onclick="finishEditBase()">編集を保存</button></span></div>
-        <div class="muted" style="font-size:12px;margin-top:4px">保存すると、監修医の画面に「編集済み」と日時が出て、チャットにも何を直したかが届きます。</div></div>`
+        <div class="muted" style="font-size:12px;margin-top:4px">保存すると、矯正医の画面に「編集済み」と日時が出て、チャットにも何を直したかが届きます。</div></div>`
     : `<div class="row" style="justify-content:flex-end;margin-bottom:8px">${edRecent(c) ? editedTag(c) : ''}<button onclick="startEditBase()">✎ 提出した内容を編集</button></div>`;
   else if (edRecent(c)) h += `<div class="row" style="justify-content:flex-end;margin-bottom:8px">${editedTag(c)}</div>`;
-  if (denCtx(c) && c.status === 'needmore') h += `<div class="alert warn"><b>監修医から追加資料の依頼があります。</b><br>${req.map(k => esc(PHOTO_NAME[k] || k)).join('、')}${c.reqNote ? `<br>${esc(c.reqNote)}` : ''}<br>黄色の枠の資料を入れて「再提出」を押してください。</div>`;
+  if (denCtx(c) && c.status === 'needmore') h += `<div class="alert warn"><b>矯正医から追加資料の依頼があります。</b><br>${req.map(k => esc(PHOTO_NAME[k] || k)).join('、')}${c.reqNote ? `<br>${esc(c.reqNote)}` : ''}<br>黄色の枠の資料を入れて「再提出」を押してください。</div>`;
   if (seeAll() && c.status !== 'draft' && miss.length) h += `<div class="alert warn"><b>⚠ 足りない資料があるまま提出されています（${miss.length}件）</b><br>${miss.map(esc).join('、')}${c.missingReason ? `<br>理由：${esc(c.missingReason)}` : ''}</div>`;
   if (denCtx(c) && !['draft', 'needmore'].includes(c.status) && miss.length) h += `<div class="alert warn">足りない資料があるまま提出しています：${miss.map(esc).join('、')}</div>`;
   if (isSup() && c.status === 'needmore') h += `<div class="alert warn">追加資料を依頼中です：${req.map(k => esc(PHOTO_NAME[k] || k)).join('、')}</div>`;
@@ -738,7 +738,7 @@ function tabDataBase(c){
     h += `<div class="card submitBar"><div class="row" style="justify-content:space-between"><b>提出に必要な項目</b><span class="${miss.length ? '' : 'muted'}">${tot - miss.length} / ${tot}</span></div>
       <div class="prog"><div style="width:${(tot - miss.length) / tot * 100}%"></div></div>
       ${miss.length ? `<div class="missList">⚠ 足りないもの：${miss.map(esc).join('、')}<br><span class="muted">やむを得ない場合は、足りないまま提出することもできます。</span></div>` : '<div style="color:var(--ok);font-size:13px">すべてそろいました。提出できます。</div>'}
-      <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="danger" onclick="delCase()">この症例を削除</button><button class="primary ${miss.length ? 'warnBtn' : ''}" onclick="submitCase()">${c.status === 'needmore' ? '再提出する' : '監修医に提出する'}</button></div></div>`;
+      <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="danger" onclick="delCase()">この症例を削除</button><button class="primary ${miss.length ? 'warnBtn' : ''}" onclick="submitCase()">${c.status === 'needmore' ? '再提出する' : '矯正医に提出する'}</button></div></div>`;
   }
   h += `<div class="card"><h3>基本情報</h3>${edit ? `<div class="grid2">${TEXT_FIELDS.slice(0, 4).map(f => fieldHtml(c, f)).join('')}</div>${TEXT_FIELDS.slice(4).map(f => fieldHtml(c, f, true)).join('')}`
     : `<div class="kv">${TEXT_FIELDS.map(([k, n]) => `<div>${esc(n)}</div><div style="white-space:pre-wrap">${esc(c.info[k] || '—')}</div>`).join('')}</div>`}</div>`;
@@ -836,7 +836,7 @@ function delCase(id){
   const draft = c.status === 'draft', nMsg = (S.msgs[id] || []).filter(m => m.role !== 'sys').length, nRep = (c.reports || []).length;
   $('#modalIn').innerHTML = `<div class="delBox"><h3 style="margin-top:0;color:#b91c1c">🗑 ${draft ? 'この下書き' : 'この症例'}を本当に削除しますか？</h3>
     <div class="delWho"><b>${esc(c.info.name || '（名前未入力）')}</b>${c.info.pid ? `　<small>${esc(c.info.pid)}</small>` : ''}<br><small class="muted">担当：${esc(denName(c.dentist) || '')}${c.info.cc ? '　主訴：' + esc(c.info.cc) : ''}</small></div>
-    <p>${draft ? '入力した患者情報と写真が消えます。' : `患者情報・写真・診断と治療方針・経過報告（${nRep}件）・チャット（${nMsg}件）が、<b>担当医・監修医・院長の全員の画面から</b>消えます。`}</p>
+    <p>${draft ? '入力した患者情報と写真が消えます。' : `患者情報・写真・診断と治療方針・経過報告（${nRep}件）・チャット（${nMsg}件）が、<b>担当医・矯正医・院長の全員の画面から</b>消えます。`}</p>
     <p class="delWarn">この操作は取り消せません。${draft ? '' : '一覧から隠したいだけなら「アーカイブ」を使ってください。'}</p>
     <label class="chk"><input type="checkbox" id="delOk" onchange="$('#delGo').disabled=!this.checked"> 取り消せないことを確認しました</label>
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button onclick="closeModal()">やめる</button><button class="danger solid" id="delGo" disabled onclick="doDelCase('${id}')">削除する</button></div></div>`;
@@ -849,7 +849,7 @@ function submitCase(force){
     $('#modalIn').innerHTML = `<h3 style="margin-top:0;color:#b45309">⚠ 足りないものがあります</h3>
       <div>次の項目がまだ入っていません。本当にこのまま提出しますか？</div>
       <ul class="missUl">${miss.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
-      <label>足りない理由・補足（監修医に伝わります）</label><textarea id="missReason" placeholder="例：セファロは撮影できる設備がないため、パノラマのみです。">${esc(c.missingReason || '')}</textarea>
+      <label>足りない理由・補足（矯正医に伝わります）</label><textarea id="missReason" placeholder="例：セファロは撮影できる設備がないため、パノラマのみです。">${esc(c.missingReason || '')}</textarea>
       <div class="row" style="justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button onclick="closeModal()">戻って入れる</button><button class="primary warnBtn" onclick="c_missOk()">足りないまま提出する</button></div>`;
     window.c_missOk = () => { c.missingReason = $('#missReason').value.trim(); closeModal(); submitCase(true); };
     return openModal();
@@ -1018,7 +1018,7 @@ function finishEditBase(){
   save(true); render();
 }
 
-/* --- 追加資料の依頼（監修医） --- */
+/* --- 追加資料の依頼（矯正医） --- */
 function askMore(){
   const c = curCase();
   $('#modalIn').innerHTML = `<h3 style="margin-top:0">追加資料を依頼する</h3><div class="muted" style="margin-bottom:6px">チェックした資料が、先生の画面で黄色の枠になります。</div>
@@ -1031,7 +1031,7 @@ function sendAsk(){
   const c = curCase(), ks = [...document.querySelectorAll('#modalIn input[type=checkbox]:checked')].map(i => i.value), note = $('#reqNote').value.trim();
   if (!ks.length && !note) return alert('依頼する資料を選ぶか、メッセージを書いてください');
   c.requests = ks; c.reqNote = note;
-  setStatus(c, 'needmore', '監修医が追加資料を依頼しました');
+  setStatus(c, 'needmore', '矯正医が追加資料を依頼しました');
   (S.msgs[c.id] = S.msgs[c.id] || []).push({id:uid(), role:'sup', name:SUP_NAME, text:`追加資料のお願い\n${ks.map(k => '・' + PHOTO_NAME[k]).join('\n')}${note ? '\n' + note : ''}`, ts:now()});
   save(true); closeModal(); render();
 }
@@ -1071,20 +1071,20 @@ function tabDx(c){
       <div class="row" style="justify-content:space-between;margin-top:12px"><span class="muted">${d.sharedAt ? '最後に共有：' + fmtT(d.sharedAt) : 'まだ先生に共有していません'}</span>
         <button class="primary" onclick="shareDx()">${d.sharedAt ? '更新して先生に共有' : '先生に共有する'}</button></div></div>`;
   }
-  if (!d.sharedAt) return feeCard(c) + `<div class="card"><div class="empty">${c.status === 'draft' ? '提出すると、監修医が診断・治療方針を作成します。' : '監修医が診断・治療方針を作成中です。共有されるとここに表示されます。'}</div></div>`;
+  if (!d.sharedAt) return feeCard(c) + `<div class="card"><div class="empty">${c.status === 'draft' ? '提出すると、矯正医が診断・治療方針を作成します。' : '矯正医が診断・治療方針を作成中です。共有されるとここに表示されます。'}</div></div>`;
   const sv = d.shared || d;
-  return `<div class="card dxv"><h3>診断・治療方針</h3><div class="muted">監修医より ${fmtT(d.sharedAt)} 共有</div>
+  return `<div class="card dxv"><h3>診断・治療方針</h3><div class="muted">矯正医より ${fmtT(d.sharedAt)} 共有</div>
     ${DX_FIELDS.filter(([k]) => (sv[k] || '').trim()).map(([k, n]) => `<h4>${esc(n)}</h4><p style="white-space:pre-wrap">${rich(sv[k])}</p>`).join('')}
     ${(sv.att || []).length ? `<h4>ポリゴン分析・資料</h4>${attList(sv.att, false)}` : ''}</div>` + feeCard(c);
 }
 
-/* 治療費：先生（担当医・自分の症例の院長）が患者さんと決めた金額を入れる。監修医が方針に入れた金額は目安として表示 */
+/* 治療費：先生（担当医・自分の症例の院長）が患者さんと決めた金額を入れる。矯正医が方針に入れた金額は目安として表示 */
 function feeCard(c){
   if (!denCtx(c) && !seeAll()) return '';
   const plan = numOf(((c.dx || {}).shared || {}).fee), mine = numOf(c.fee), ed = denCtx(c) && c.status !== 'draft';
   if (!ed && mine == null && plan == null) return '';
   return `<div class="card feeCard"><h3>治療費（税込）</h3>
-    ${plan != null ? `<div class="muted" style="font-size:12.5px">監修医の治療方針での目安：${yen(plan)}</div>` : ''}
+    ${plan != null ? `<div class="muted" style="font-size:12.5px">矯正医の治療方針での目安：${yen(plan)}</div>` : ''}
     ${ed ? `<div class="row feeRow" style="margin-top:6px"><span class="yenMk">¥</span><input id="cFee" inputmode="numeric" placeholder="${plan != null ? fmtNum(plan) : '例：800000'}" value="${esc(fmtNum(c.fee))}" oninput="setFee(this.value)" onblur="this.value=fmtNum(this.value)">
         ${plan != null && mine == null ? `<button class="mini" onclick="setFee('${plan}');renderMain()">目安の金額を入れる</button>` : ''}</div>
       <div class="muted" style="font-size:11.5px;margin-top:4px">患者さんと決めた金額を入れてください。売上・報酬の集計に使います（事務の方が直すこともあります）。</div>`
@@ -1094,7 +1094,7 @@ function setFee(v){ const c = curCase(); const n = numOf(v); c.fee = n == null ?
 function setDx(k, v){ const c = curCase(); c.dx = c.dx || {}; c.dx[k] = v; if (c.status === 'submitted'){ c.status = 'reviewing'; autoPhase(c, '診断待ち'); renderList(); } c.updated = now(); save(); }
 function shareDx(){
   const c = curCase(), d = c.dx; d.shared = Object.fromEntries(DX_FIELDS.map(([k]) => [k, d[k] || ''])); d.shared.att = (d.att || []).slice(); d.shared.fee = d.fee || ''; const first = !d.sharedAt; d.sharedAt = now(); if (first) d.firstSharedAt = d.sharedAt; autoPhase(c, '治療開始待ち');
-  setStatus(c, c.status === 'treating' ? 'treating' : 'shared', first ? '監修医が診断・治療方針を共有しました' : '監修医が診断・治療方針を更新しました');
+  setStatus(c, c.status === 'treating' ? 'treating' : 'shared', first ? '矯正医が診断・治療方針を共有しました' : '矯正医が診断・治療方針を更新しました');
   save(true); render();
 }
 
@@ -1157,7 +1157,7 @@ function renderChat(){
       : `<div class="msg ${m.role === meRole ? 'me' : ''}"><div class="who">${esc(m.name)}・${fmtT(m.ts)}${m.editedAt ? ' <span class="edM">（編集済み）</span>' : ''}${m.role === meRole && seenBy(c, m.ts) ? ' <span class="rd">既読</span>' : ''}${m.role === meRole && canFix(m) ? `<span class="fixOps"><button onclick="fixMsg('m','${m.id}')">編集</button><button onclick="delMsg('m','${m.id}')">削除</button></span>` : ''}</div><div class="bw"><div class="b">${rich(m.text)}${(m.imgs || []).map((p, i) => `<img src="${p}" onclick="lightbox(S.msgs['${c.id}'].find(x=>x.id==='${m.id}').imgs[${i}])">`).join('')}</div>${viewOnly(c) ? '' : `<button class="rxBtn" title="👍 ✅ 🙏 で返す" onclick="event.stopPropagation();UI.rxOpen=UI.rxOpen==='${m.id}'?null:'${m.id}';renderChat()">☺＋</button>`}${UI.rxOpen === m.id ? rxBar(m) : ''}</div>${rxChips(m)}</div>`).join('')
       : `<div class="empty" style="padding:20px">まだメッセージはありません。</div>`}</div>
     ${UI.pend.length ? `<div class="pend">${UI.pend.map((p, i) => `<span><img src="${p}"><button onclick="UI.pend.splice(${i},1);renderChat()">×</button></span>`).join('')}</div>` : ''}
-    ${viewOnly(c) ? `<div class="cin muted" style="font-size:12.5px">ほかの先生の症例は閲覧のみです。</div>` : c.status === 'draft' ? `<div class="cin muted" style="font-size:12.5px">提出すると、監修医とチャットできます。</div>` : `<div class="cin"><button class="att attImg" title="写真を添付（ドラッグ＆ドロップでもOK）" onclick="chatAttach()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg></button><button class="att palB" title="歯式を入れる" onclick="openPal($('#chatIn'))"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button>
+    ${viewOnly(c) ? `<div class="cin muted" style="font-size:12.5px">ほかの先生の症例は閲覧のみです。</div>` : c.status === 'draft' ? `<div class="cin muted" style="font-size:12.5px">提出すると、矯正医とチャットできます。</div>` : `<div class="cin"><button class="att attImg" title="写真を添付（ドラッグ＆ドロップでもOK）" onclick="chatAttach()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg></button><button class="att palB" title="歯式を入れる" onclick="openPal($('#chatIn'))"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7.2 3.2c1.6 0 2.6.9 4.8.9s3.2-.9 4.8-.9c2.6 0 4.2 2.2 4.2 5 0 2.3-.9 3.8-1.5 5.4-.7 1.9-.9 4.1-1.5 6-.4 1.3-1 2.2-1.9 2.2-1.1 0-1.5-1.1-1.8-2.6-.4-1.9-.8-3.6-2.3-3.6s-1.9 1.7-2.3 3.6c-.3 1.5-.7 2.6-1.8 2.6-.9 0-1.5-.9-1.9-2.2-.6-1.9-.8-4.1-1.5-6C3.9 12 3 10.5 3 8.2c0-2.8 1.6-5 4.2-5z"/></svg></button>
       <textarea id="chatIn" rows="1" placeholder="予約・連絡など（治療の指導・相談は経過へのコメントへ）" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendMsg()}"></textarea><button class="primary" onclick="sendMsg()">送信</button></div>`}`;
   const t = $('#chatIn'); if (t){ t.value = keep; if (hadFocus){ t.focus(); t.setSelectionRange(selS, selS); } }
   if (atBottom || mscroll == null) scrollChat(); else $('#msgs').scrollTop = mscroll;
@@ -1292,7 +1292,7 @@ function recCaseHtml(c, from, to){
   return `<section class="rc"><h2>${esc(pname(c))}<span>${esc(denName(c.dentist))}・${esc(phaseText(c))}${c.treatStartDate ? `・治療開始 ${esc(c.treatStartDate.replace(/-/g, '/'))}（${treatMonths(c).toFixed(1)}か月）` : ''}</span></h2>
     <table class="rkv"><tr><th>年齢・性別</th><td>${esc(c.info.age || '')}歳 ${esc(c.info.sex || '')}</td><th>提出日</th><td>${c.submittedAt ? fmtD(c.submittedAt) : '—'}</td></tr><tr><th>主訴</th><td colspan="3">${esc(c.info.cc || '')}</td></tr><tr><th>方針の共有</th><td>${c.dx && c.dx.sharedAt ? fmtD(c.dx.sharedAt) : '—'}</td><th>治療開始</th><td>${c.treatStartDate ? esc(c.treatStartDate.replace(/-/g, '/')) : '—'}</td></tr></table>
     ${d ? `<h3>診断・治療方針（${fmtD(c.dx.sharedAt)} 共有）</h3><table class="rkv">${DX_FIELDS.filter(([k]) => (d[k] || '').trim()).map(([k, n]) => `<tr><th>${esc(n)}</th><td colspan="3">${rich(d[k]).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>` : ''}
-    <h3>経過と指導の記録（${ent.length}件・うち監修医の指導 ${guide}件）<small class="rnote">チャットの内容は含みません</small></h3>
+    <h3>経過と指導の記録（${ent.length}件・うち矯正医の指導 ${guide}件）<small class="rnote">チャットの内容は含みません</small></h3>
     ${ent.length ? `<table class="rlog">${ent.map(e => `<tr class="${e.kind}"><td class="t">${fmtD(e.ts)}<br>${fmtT(e.ts).split(' ').pop()}</td><td class="w">${esc(e.who) || '—'}</td><td>${rich(e.text).replace(/\n/g, '<br>')}${e.imgs ? `<span class="ri">［写真${e.imgs}枚］</span>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">この期間の記録はありません。</p>'}</section>`;
 }
 function openRecord(caseId){
@@ -1330,7 +1330,7 @@ function drawDoc(){
   const pages = [];
   // 1ページ目：表紙＋顔・口の中
   pages.push(`${head()}<h1 class="dt">矯正治療　検査結果と治療方針のご説明</h1>
-    <div class="dpat"><div><small>患者さま</small><b>${esc(c.info.name || '')} 様</b></div><div><small>検査日</small><b>${esc(pDate)}</b></div><div><small>担当医</small><b>${esc(denName(c.dentist))}</b></div><div><small>矯正監修</small><b>${esc(SUP_NAME)}</b></div></div>
+    <div class="dpat"><div><small>患者さま</small><b>${esc(c.info.name || '')} 様</b></div><div><small>検査日</small><b>${esc(pDate)}</b></div><div><small>担当医</small><b>${esc(denName(c.dentist))}</b></div><div><small>矯正医</small><b>${esc(SUP_NAME)}</b></div></div>
     ${c.info.cc ? `<div class="dsec">ご相談の内容</div><p class="dp">${esc(c.info.cc)}</p>` : ''}
     ${O.photo ? `<div class="dsec">お顔とお口の中の写真${P === c ? '' : `（${esc(setLabel(c, P))}）`}</div>
       <div class="dg3">${img('fF', '正面', 52)}${img('fS', '横顔', 52)}${img('fSm', '笑顔', 52)}</div>
@@ -1362,7 +1362,7 @@ function drawDoc(){
       <select onchange="DOC.set=this.value;drawDoc()">${[['base', '初診時の写真'], ...sortedSets(c).map(x => [x.id, setLabel(c, x) + 'の写真'])].map(([v, t]) => `<option value="${v}" ${DOC.set === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
       ${[['photo', '写真'], ['xray', 'レントゲン'], ['extra', 'その他の写真'], ['poly', '分析図'], ['plan2', '第2案'], ['notes', '注意事項']].map(([k, t]) => `<label class="chk" style="margin:0"><input type="checkbox" ${O[k] ? 'checked' : ''} onchange="DOC.opt.${k}=this.checked?1:0;drawDoc()">${t}</label>`).join('')}
       <span style="flex:1"></span><button class="primary" onclick="printNow(this)">印刷・PDFで保存</button><button onclick="$('#printView').remove()">閉じる</button></div>
-    ${noDx ? `<div class="alert warn noprint" style="max-width:210mm;margin:12px auto 0">${isSup() ? '診断・治療方針がまだ入っていません。「診断・治療方針」タブで書くと、ここに反映されます。' : '監修医の診断・治療方針がまだ共有されていません。共有されると、ここに反映されます。'}</div>` : isSup() && d.sharedAt && JSON.stringify(DX_FIELDS.map(([k]) => d[k] || '')) !== JSON.stringify(DX_FIELDS.map(([k]) => (d.shared || {})[k] || '')) ? `<div class="alert info noprint" style="max-width:210mm;margin:12px auto 0">先生に共有していない変更も含めて表示しています。</div>` : ''}
+    ${noDx ? `<div class="alert warn noprint" style="max-width:210mm;margin:12px auto 0">${isSup() ? '診断・治療方針がまだ入っていません。「診断・治療方針」タブで書くと、ここに反映されます。' : '矯正医の診断・治療方針がまだ共有されていません。共有されると、ここに反映されます。'}</div>` : isSup() && d.sharedAt && JSON.stringify(DX_FIELDS.map(([k]) => d[k] || '')) !== JSON.stringify(DX_FIELDS.map(([k]) => (d.shared || {})[k] || '')) ? `<div class="alert info noprint" style="max-width:210mm;margin:12px auto 0">先生に共有していない変更も含めて表示しています。</div>` : ''}
     ${pages.map(pg => `<div class="pvPage docPg">${pg}</div>`).join('')}`;
 }
 
@@ -1395,13 +1395,13 @@ function drawStats(){
       <h3 class="stH">先生ごと</h3><table class="rsum"><tr><th>先生</th><th>新規相談</th><th>治療開始</th></tr>${byDen.map(x => `<tr><td>${esc(x.d.name)}</td><td>${x.n}件</td><td>${all.filter(c => c.dentist === x.d.id && c.treatStartDate).length}件</td></tr>`).join('')}<tr><th>合計</th><th>${all.length}件</th><th>${treated}件</th></tr></table>
       ${mCount.length > 1 ? `<h3 class="stH">${byYear ? '年ごと' : '月ごと'}</h3><div class="stBars">${mCount.map(x => `<div><span class="n">${x.n}</span><i style="height:${x.n / maxN * 100}%"></i><span class="m">${byYear ? x.mm.getFullYear() + '年' : (x.mm.getFullYear() % 100) + '/' + (x.mm.getMonth() + 1)}</span></div>`).join('')}</div>` : ''}
       <h3 class="stH">症例の一覧</h3>${all.length ? `<table class="rsum"><tr><th>提出日</th><th>患者</th><th>先生</th><th>主訴</th><th>現在</th></tr>${all.map(c => `<tr><td>${fmtD(c.submittedAt)}</td><td>${esc(pname(c))}</td><td>${esc(denName(c.dentist))}</td><td>${esc((c.info.cc || '').slice(0, 30))}</td><td>${c.status === 'draft' ? '下書き' : esc(phaseText(c))}${c.archived ? '（アーカイブ）' : ''}</td></tr>`).join('')}</table>` : '<p class="muted">この期間の新規相談はありません。</p>'}
-      <p class="muted" style="font-size:11px;margin-top:10px">※ 先生が「監修医に提出する」を押した日で数えています（下書きは含みません）。</p></div>`;
+      <p class="muted" style="font-size:11px;margin-top:10px">※ 先生が「矯正医に提出する」を押した日で数えています（下書きは含みません）。</p></div>`;
 }
 
 
-/* ====== 売上・報酬（事務・監修医・院長） ======
-   相談＝先生が提出した日、診断（検査）＝監修医が最初に方針を共有した日、成約＝治療開始日。
-   監修医への報酬＝検査代×診断数＋治療費×歩合（治療開始した症例）。治療費は先生が入れた金額（なければ方針の目安）が初期値で、事務が直すとそちらが優先。 */
+/* ====== 売上・報酬（事務・矯正医・院長） ======
+   相談＝先生が提出した日、診断（検査）＝矯正医が最初に方針を共有した日、成約＝治療開始日。
+   矯正医への報酬＝検査代×診断数＋治療費×歩合（治療開始した症例）。治療費は先生が入れた金額（なければ方針の目安）が初期値で、事務が直すとそちらが優先。 */
 let FIN = null;
 const numOf = v => { const s = String(v == null ? '' : v).replace(/[^\d.]/g, ''); return s === '' ? null : Number(s); };
 const fmtNum = v => { const n = numOf(v); return n == null ? '' : n.toLocaleString('ja-JP'); };
@@ -1455,7 +1455,7 @@ function finView(){
       <div><span>治療開始（成約）</span><b>${R.st}<small>件</small></b></div>
       <div><span>成約率</span><b>${R.rate}<small>%</small></b><em>この期間の相談 ${R.cons}件のうち ${R.won}件が治療開始</em></div>
       <div class="wide"><span>治療費の合計（売上）</span><b>${yen(R.sales)}</b><em>この期間に治療を開始した症例</em></div>
-      <div class="wide pay"><span>監修医への報酬</span><b>${yen(R.pay)}</b><em>検査代 ${yen(R.examSum)}（${R.dx}件）＋ 治療費の${R.ratePct}% ${yen(R.share)}</em></div>
+      <div class="wide pay"><span>矯正医への報酬</span><b>${yen(R.pay)}</b><em>検査代 ${yen(R.examSum)}（${R.dx}件）＋ 治療費の${R.ratePct}% ${yen(R.share)}</em></div>
     </div>
     ${R.noFee ? `<div class="alert warn" style="margin-top:10px">治療を開始したのに治療費が入っていない症例が ${R.noFee}件 あります。下の表で入れてください。</div>` : ''}
     <div class="row finSet">${ed ? `<label>検査代（1件）¥<input class="finIn" inputmode="numeric" value="${esc(fmtNum(set.exam))}" onchange="finSetEdit('exam',this.value)"></label><label>治療費の歩合 <input class="finIn" style="width:56px" inputmode="numeric" value="${esc(set.rate)}" onchange="finSetEdit('rate',this.value)"> %</label>` : `<span>検査代（1件）${yen(numOf(set.exam))}　治療費の歩合 ${esc(set.rate)}%</span>`}</div></div>
@@ -1466,7 +1466,7 @@ function finView(){
       <td class="${r.inS && r.fee == null ? 'need' : ''}">${inp(r.id, 'fee', r.fee, r.inS ? '未入力' : '')}${r.feeBy === 'plan' ? `<small class="muted">${r.feeSrc === 'den' ? '先生が入力' : '治療方針より'}</small>` : ''}</td>
       <td>${r.dxAt ? inp(r.id, 'exam', r.exam, '') : '—'}</td><td class="num">${r.pay ? yen(r.pay) : '—'}</td>
       <td>${ed ? `<input class="finNote" value="${esc(r.off.note || '')}" placeholder="入金日など" onchange="finEdit('${r.id}','note',this.value)">` : esc(r.off.note || '')}</td></tr>`).join('')}</table></div>` : '<div class="empty">この期間の症例はありません。</div>'}
-    <p class="muted" style="font-size:11.5px;margin-top:8px">※ 期間に入っている日付を青で示しています。相談＝先生が提出した日、診断＝監修医が最初に治療方針を共有した日、治療開始日で数えます。治療費は、先生が入れた金額（まだなければ監修医の治療方針の目安）が初期値で、ここで直すとこちらが優先されます。検査代を 0 にすると、その症例の検査代は数えません。</p></div>`;
+    <p class="muted" style="font-size:11.5px;margin-top:8px">※ 期間に入っている日付を青で示しています。相談＝先生が提出した日、診断＝矯正医が最初に治療方針を共有した日、治療開始日で数えます。治療費は、先生が入れた金額（まだなければ矯正医の治療方針の目安）が初期値で、ここで直すとこちらが優先されます。検査代を 0 にすると、その症例の検査代は数えません。</p></div>`;
 }
 function finEdit(id, k, v){ S.fin = S.fin || {}; const f = S.fin[id] = S.fin[id] || {}; f.off = Object.assign({}, f.off); f.off[k] = k === 'note' ? v : (String(v).trim() === '' ? null : numOf(v)); save(); renderMain(); }
 function finSetEdit(k, v){ const s = finSetGet(); s[k] = numOf(v) ?? 0; finSetPut(s); renderMain(); }
@@ -1474,7 +1474,7 @@ function finCsv(){
   const R = finCalc(), q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
   const lines = [['患者', '患者ID', '先生', '相談日', '診断日', '治療開始日', '治療費', '検査代', '報酬', 'メモ'].map(q).join(',')]
     .concat(R.rows.map(r => [r.name, r.pid, denName(r.dentist), r.submittedAt ? fmtD(r.submittedAt) : '', r.dxAt ? fmtD(r.dxAt) : '', r.startDate || '', r.fee ?? '', r.dxAt ? (r.exam ?? '') : '', Math.round(r.pay), r.off.note || ''].map(q).join(',')));
-  lines.push('', [q('期間'), q(FIN.from + '〜' + FIN.to)].join(','), [q('新規相談'), R.cons].join(','), [q('診断'), R.dx].join(','), [q('治療開始'), R.st].join(','), [q('成約率(%)'), R.rate].join(','), [q('売上'), R.sales].join(','), [q('監修医への報酬'), Math.round(R.pay)].join(','));
+  lines.push('', [q('期間'), q(FIN.from + '〜' + FIN.to)].join(','), [q('新規相談'), R.cons].join(','), [q('診断'), R.dx].join(','), [q('治療開始'), R.st].join(','), [q('成約率(%)'), R.rate].join(','), [q('売上'), R.sales].join(','), [q('矯正医への報酬'), Math.round(R.pay)].join(','));
   dlBlob(new Blob(['\ufeff' + lines.join('\r\n')], {type:'text/csv'}), `売上と報酬_${FIN.from}_${FIN.to}.csv`);
 }
 function finPrint(){
@@ -1483,14 +1483,14 @@ function finPrint(){
   pv.innerHTML = `<div class="pvBar noprint"><b>売上・報酬</b><span style="flex:1"></span><button class="primary" onclick="printNow(this)">印刷・PDFで保存</button><button onclick="$('#printView').remove()">閉じる</button></div>
     <div class="pvPage"><div class="rh"><div><div class="rt1">売上・報酬の集計</div><div class="muted">期間：${per}${FIN.den ? '　' + esc(denName(FIN.den)) : ''}　作成：${esc(myName())}　${fmtD(Date.now())}</div></div><div class="rlogo">Ortho Notes Link</div></div>
       <div class="stBig"><div><b>${R.cons}</b><span>新規相談</span></div><div><b>${R.dx}</b><span>診断（検査）</span></div><div><b>${R.st}</b><span>治療開始</span></div><div><b>${R.rate}%</b><span>成約率</span></div></div>
-      <table class="rsum" style="margin-top:12px"><tr><th>治療費の合計（売上）</th><td>${yen(R.sales)}</td></tr><tr><th>検査代（${yen(numOf(R.set.exam))} × ${R.dx}件）</th><td>${yen(R.examSum)}</td></tr><tr><th>治療費の${R.ratePct}%</th><td>${yen(R.share)}</td></tr><tr><th>監修医への報酬 合計</th><td><b>${yen(R.pay)}</b></td></tr></table>
+      <table class="rsum" style="margin-top:12px"><tr><th>治療費の合計（売上）</th><td>${yen(R.sales)}</td></tr><tr><th>検査代（${yen(numOf(R.set.exam))} × ${R.dx}件）</th><td>${yen(R.examSum)}</td></tr><tr><th>治療費の${R.ratePct}%</th><td>${yen(R.share)}</td></tr><tr><th>矯正医への報酬 合計</th><td><b>${yen(R.pay)}</b></td></tr></table>
       <h3 class="stH">症例ごと</h3><table class="rsum"><tr><th>患者</th><th>先生</th><th>相談日</th><th>診断日</th><th>治療開始</th><th>治療費</th><th>検査代</th><th>報酬</th></tr>
       ${R.rows.map(r => `<tr><td>${esc(r.name)}${r.pid ? ` <small>${esc(r.pid)}</small>` : ''}</td><td>${esc(denName(r.dentist))}</td><td>${r.submittedAt ? fmtD(r.submittedAt) : '—'}</td><td>${r.dxAt ? fmtD(r.dxAt) : '—'}</td><td>${r.startDate ? r.startDate.replace(/-/g, '/') : '—'}</td><td>${yen(r.fee)}</td><td>${r.dxAt ? yen(r.exam) : '—'}</td><td>${r.pay ? yen(r.pay) : '—'}</td></tr>`).join('')}</table>
       <p class="muted" style="font-size:11px;margin-top:10px">※ 相談＝提出日、診断＝最初に治療方針を共有した日、治療開始日で数えています。報酬＝検査代×期間内の診断数＋期間内に治療を開始した症例の治療費×${R.ratePct}%。</p></div>`;
 }
 
 
-/* ====== 分析（監修医・院長・事務）：相談日が期間内の症例を「まとまり」として、診断・治療開始まで追いかける ====== */
+/* ====== 分析（矯正医・院長・事務）：相談日が期間内の症例を「まとまり」として、診断・治療開始まで追いかける ====== */
 const DAY = 864e5, avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, pct = (a, b) => b ? Math.round(a / b * 100) : null;
 function anaStats(list){
   const dx = list.filter(r => r.dxAt), st = list.filter(r => r.startDate), fees = st.map(r => r.fee).filter(v => v != null);
@@ -1570,7 +1570,7 @@ function anaPrint(){
       <p class="muted" style="font-size:11px;margin-top:10px">※ 相談日が期間内の症例について、その後の診断（最初に治療方針を共有した日）と治療開始を追いかけています。</p></div>`;
 }
 
-/* --- ダッシュボード（監修医・院長：症例を選んでいないとき） --- */
+/* --- ダッシュボード（矯正医・院長：症例を選んでいないとき） --- */
 function dashboard(){
   const cs_ = visibleCases(), cnt = p => cs_.filter(c => phaseOf(c) === p && c.status !== 'draft').length;
   return `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0;border:none;padding:0">${isDir() ? '院長用の一覧' : '全体の状況'}</h3><span class="row"><button onclick="openStats()">📊 新規相談の件数</button><button onclick="openFin()">💴 売上・報酬</button><button onclick="openAna()">📈 分析</button><button onclick="openRecord(null)">📄 月次の指導記録</button></span></div>

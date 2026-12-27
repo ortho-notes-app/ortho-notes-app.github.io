@@ -4,7 +4,7 @@
   const q = new URLSearchParams(location.search);
   if (!q.has('mock')) return;
   const USERS = {
-    sup:{uid:'u_sup', email:'sup@example.com', name:'監修 太郎'},
+    sup:{uid:'u_sup', email:'sup@example.com', name:'矯正 太郎'},
     tanaka:{uid:'u_tanaka', email:'tanaka@example.com', name:'田中 一郎'},
     suzuki:{uid:'u_suzuki', email:'suzuki@example.com', name:'鈴木 花子'},
     dir:{uid:'u_dir', email:'dir@example.com', name:'院長 次郎'},

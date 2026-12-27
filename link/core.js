@@ -13,7 +13,7 @@ const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += S
 const unb64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
 const longId = () => Array.from(rnd(12), x => x.toString(36).padStart(2, '0')).join('').slice(0, 20);
-const ROLE_NAME = {sup:'監修医', den:'担当医', dir:'院長', off:'事務'};
+const ROLE_NAME = {sup:'矯正医', den:'担当医', dir:'院長', off:'事務'};
 
 /* ---------- 端末内の保管（鍵・暗号文のキャッシュ） ---------- */
 let LDB = null;
@@ -217,7 +217,7 @@ function onMembers(){
   if (me.role !== LINK.me.role || me.name !== LINK.me.name){ LINK.me.role = me.role; LINK.me.name = me.name; ROLE = me.role === 'den' ? 'den:' + LINK.user.uid : me.role; }
   DENTISTS = Object.entries(M).filter(([, m]) => m.role === 'den' || m.role === 'dir').map(([id, m]) => ({id, name:m.name})).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
   const sups = Object.values(M).filter(m => m.role === 'sup');
-  SUP_NAME = sups.length === 1 ? sups[0].name : '監修医';
+  SUP_NAME = sups.length === 1 ? sups[0].name : '矯正医';
   if (S) render();
 }
 
@@ -326,21 +326,21 @@ function gate(kind, data){
   else if (kind === 'linkemail') box(`<p>確認のため、リンクを受け取ったメールアドレスを入れてください。</p><input id="gEmail2" type="email" autocomplete="email"><button class="primary gbtn" onclick="doLinkFinish()">ログイン</button>`);
   else if (kind === 'linksent') box(`<p><b>${esc(data)}</b> にログイン用のリンクを送りました。</p><p class="muted small">届いたメールのリンクを、この端末のこのブラウザで開いてください。迷惑メールに入っていることもあります。</p><button class="gbtn" onclick="gate('login')">戻る</button>`);
   else if (kind === 'invite') box(`<p><b>${esc(data.clinicName)}</b> から <b>${esc(ROLE_NAME[data.role] || data.role)}</b> として招待されています。</p>
-      <p class="muted small">表示名：${esc(data.name)}（あとで監修医が変えられます）</p>
+      <p class="muted small">表示名：${esc(data.name)}（あとで矯正医が変えられます）</p>
       <button class="primary gbtn" onclick="acceptInvite()">参加する</button>${who()}`);
-  else if (kind === 'noclinic') box(`<p>まだどの医院にも招待されていません。</p><p class="muted small">監修医に、このメールアドレス（${esc(LINK.user.email)}）で招待してもらってください。</p>
-      <details class="gdet"><summary>監修医の方：新しく医院を作る</summary>
+  else if (kind === 'noclinic') box(`<p>まだどの医院にも招待されていません。</p><p class="muted small">矯正医に、このメールアドレス（${esc(LINK.user.email)}）で招待してもらってください。</p>
+      <details class="gdet"><summary>矯正医の方：新しく医院を作る</summary>
         <input id="gcName" placeholder="医院名（例：〇〇歯科クリニック）"><input id="gcMe" placeholder="あなたの表示名（例：山田先生）" value="${esc(LINK.user.name)}">
         ${passFields()}<button class="primary gbtn" onclick="createClinic()">医院を作る</button></details>${who()}`);
   else if (kind === 'pick') box(`<p>使う医院を選んでください。</p>${Object.entries(data).map(([id, n]) => `<button class="gbtn" onclick="openClinic('${esc(id)}')">${esc(n)}</button>`).join('')}${who()}`);
   else if (kind === 'pass') box(`<p><b>${esc(LINK.clinic.name)}</b> の合言葉を入れてください。</p>
-      <p class="muted small">合言葉は、患者さんの情報を暗号化する鍵になります。監修医から届いた合言葉を入れてください。この端末では最初の1回だけ入れます。</p>
+      <p class="muted small">合言葉は、患者さんの情報を暗号化する鍵になります。矯正医から届いた合言葉を入れてください。この端末では最初の1回だけ入れます。</p>
       <input id="gPass" type="password" autocomplete="off" onkeydown="if(event.key==='Enter')unlock()"><button class="primary gbtn" onclick="unlock()">開く</button>${who()}`);
   else if (kind === 'passOff') box(LINK.clinic.kfOff ? `<p><b>${esc(LINK.clinic.name)}</b> の<b>事務用の合言葉</b>を入れてください。</p>
-      <p class="muted small">事務の方の画面では、売上・報酬の集計だけが見られます（治療の内容は見られません）。合言葉は監修医から受け取ってください。この端末では最初の1回だけ入れます。</p>
+      <p class="muted small">事務の方の画面では、売上・報酬の集計だけが見られます（治療の内容は見られません）。合言葉は矯正医から受け取ってください。この端末では最初の1回だけ入れます。</p>
       <input id="gPass" type="password" autocomplete="off" onkeydown="if(event.key==='Enter')unlockOff()"><button class="primary gbtn" onclick="unlockOff()">開く</button>${who()}`
-      : `<p>監修医が、まだ事務用の合言葉を設定していません。</p><p class="muted small">設定されたら、このページを読み込み直してください。</p><button class="gbtn" onclick="location.reload()">読み込み直す</button>${who()}`);
-  else if (kind === 'removed') box(`<p>この医院のメンバーから外れているため、開けません。</p><p class="muted small">必要な場合は監修医に連絡してください。</p>${who()}`);
+      : `<p>矯正医が、まだ事務用の合言葉を設定していません。</p><p class="muted small">設定されたら、このページを読み込み直してください。</p><button class="gbtn" onclick="location.reload()">読み込み直す</button>${who()}`);
+  else if (kind === 'removed') box(`<p>この医院のメンバーから外れているため、開けません。</p><p class="muted small">必要な場合は矯正医に連絡してください。</p>${who()}`);
   else if (kind === 'error') box(`<p>うまく読み込めませんでした。</p><p class="muted small">${esc(data || '')}</p><button class="gbtn" onclick="location.reload()">もう一度読み込む</button>${who()}`);
   setTimeout(() => { const i = g.querySelector('input'); if (i && !i.value) i.focus(); }, 30);
 }
@@ -458,7 +458,7 @@ async function openMembers(){
     ${inv.length ? `<h4>招待中（まだ参加していない）</h4><table class="memTab">${inv.map(x => `<tr><td><b>${esc(x.data.name)}</b><br><small class="muted">${esc(x.id)}</small></td><td>${esc(ROLE_NAME[x.data.role])}</td><td><button class="mini" onclick="cancelInvite('${esc(x.id)}')">取り消す</button></td></tr>`).join('')}</table>` : ''}
     <h4>新しく招待する</h4>
     <div class="invF"><input id="ivName" placeholder="表示名（例：田中先生）"><input id="ivMail" type="email" placeholder="メールアドレス（Googleアカウントのもの）">
-      <select id="ivRole"><option value="den">担当医</option><option value="dir">院長</option><option value="off">事務（売上・報酬だけ）</option><option value="sup">監修医</option></select><button class="primary" onclick="sendInvite()">招待する</button></div>
+      <select id="ivRole"><option value="den">担当医</option><option value="dir">院長</option><option value="off">事務（売上・報酬だけ）</option><option value="sup">矯正医</option></select><button class="primary" onclick="sendInvite()">招待する</button></div>
     <h4>事務用の合言葉</h4>
     <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="small">${LINK.clinic.kfOff ? '✅ 設定済み' : '⚠ まだ設定していません'}</span><button class="mini" onclick="openOffPass()">${LINK.clinic.kfOff ? '変える' : '設定する'}</button></div>
     <p class="muted small">事務の方は、医院の合言葉ではなく<b>事務用の合言葉</b>で開きます。事務の方の画面では売上・報酬の集計だけが見られ、治療の内容は暗号を解けないので見られません。</p>
@@ -520,7 +520,7 @@ async function saveOffPass(){
   if (!LINK.clinic.kfK) await ensureKf();
   gmsg('設定しています…'); await guard(async () => { await setOffPass(p1); openMembers(); });
 }
-/* 売上・報酬の設定（検査代・歩合）は医院の設定に置き、事務・監修医が直せる */
+/* 売上・報酬の設定（検査代・歩合）は医院の設定に置き、事務・矯正医が直せる */
 function finSetGet(){ return Object.assign({exam:44000, rate:25}, (LINK.clinic && LINK.clinic.finSet) || {}); }
 function finSetPut(v){ LINK.clinic.finSet = v; fire(BE.set(`clinics/${LINK.cid}`, {finSet:v}, true)); }
 function alertMsg(t){ $('#modalIn').innerHTML = `<p>${esc(t)}</p><div class="row" style="justify-content:flex-end"><button class="primary" onclick="closeModal()">OK</button></div>`; openModal(); }

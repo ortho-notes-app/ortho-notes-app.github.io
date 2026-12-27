@@ -67,7 +67,7 @@ h = re.sub(r'<div class="banner">.*?</div>\n', '', h, count=1)
 
 # --- 定義 ---
 rep("const DENTISTS = [{id:'tanaka', name:'田中先生'}, {id:'suzuki', name:'鈴木先生'}];", "let DENTISTS = [];   // 医院のメンバー（担当医）から作る")
-rep("const SUP_NAME = '監修医';", "let SUP_NAME = '監修医';")
+rep("const SUP_NAME = '矯正医';", "let SUP_NAME = '矯正医';")
 
 # --- 保存まわり：core.js に任せる ---
 cut("/* ====== 保存（IndexedDB）とタブ間の同期 ====== */", "/* ====== 役（ロール） ====== */",

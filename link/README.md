@@ -1,6 +1,6 @@
 # Ortho Notes Link（完成版）
 
-一般歯科の先生（担当医）が矯正の相談資料を出し、監修医が診断・指導し、院長が状況を見るためのWebアプリ。
+一般歯科の先生（担当医）が矯正の相談資料を出し、矯正医が診断・指導し、院長が状況を見るためのWebアプリ。
 URL: https://ortho-notes-app.github.io/link/ （デモは /link-demo/、データはブラウザ内だけ）
 
 ## 構成
@@ -21,7 +21,7 @@ URL: https://ortho-notes-app.github.io/link/ （デモは /link-demo/、デー�
 - `clinics/{cid}/cases/{id}`：`{den, enc, u, del?}`。`enc` は症例JSONの暗号文（AADに `cases/{id}`）
 - `clinics/{cid}/msgs/{id}`：`{case, den, by, enc, u}`（`enc` は `{c:症例ID, m:メッセージ}`）
 - `clinics/{cid}/reads/{症例ID}__{key}`：`{case, den, key, t, u}`（既読）
-- `clinics/{cid}/fin/{症例ID}`：`{den, sum, off, u}`。売上・報酬の表。`sum`（患者名・日付・方針の治療費）は担当医・監修医が書き、`off`（治療費・検査代の手直し、メモ）は事務・監修医が書く。どちらも**事務用の鍵Kf**で暗号化
+- `clinics/{cid}/fin/{症例ID}`：`{den, sum, off, u}`。売上・報酬の表。`sum`（患者名・日付・方針の治療費）は担当医・矯正医が書き、`off`（治療費・検査代の手直し、メモ）は事務・矯正医が書く。どちらも**事務用の鍵Kf**で暗号化
 - 医院の設定 `kfK`（KfをKで暗号化）・`kfOff`（Kfを事務用の合言葉で包む）・`finSet`（検査代・歩合）。事務はKを持たないので症例の中身は開けない
 - Storage `clinics/{cid}/files/{症例ID}/{fid}`：写真・PDFの暗号文（先頭1バイト＝MIMEの長さ、MIME、本体 をまとめて暗号化。AADに参照文字列）
 - 症例・メッセージの中の画像は `f:{症例ID}/{fid}` という参照に置きかえて保存。画面に出すときは `innerHTML` の差し込みで復号して blob URL にする
@@ -40,7 +40,7 @@ URL: https://ortho-notes-app.github.io/link/ （デモは /link-demo/、デー�
 - 新しい医院を作れるのは `firestore.rules` の `isCreator()` に書いたアカウント（hy814899@gmail.com）だけ
 
 ## 役割
-- sup 監修医／den 担当医／dir 院長（全症例を閲覧、自分の症例は担当医と同じく相談できる）／off 事務（売上・報酬の画面だけ）
+- sup 矯正医／den 担当医／dir 院長（全症例を閲覧、自分の症例は担当医と同じく相談できる）／off 事務（売上・報酬の画面だけ）
 
 ## これから
 - アプリを閉じていても届く通知（FCM＋Cloud Functions）
