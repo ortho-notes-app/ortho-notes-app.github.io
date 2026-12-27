@@ -1,7 +1,8 @@
 rules_version = '2';
 // Ortho Notes Link：Firestore のセキュリティルール
 // ・医院のメンバーだけが、その医院のデータを読める（担当医は自分の症例だけ、監修医・院長は全症例）
-// ・院長は全症例を閲覧でき、自分の症例は担当医と同じように相談できる。中身はすべて端末で暗号化された文字列（enc）なので、ここでは「誰が読めるか」だけを決める
+// ・院長は全症例を閲覧でき、自分の症例は担当医と同じように相談できる。
+// ・事務は売上・報酬の表（fin）だけ。症例・チャット・写真には触れない。中身はすべて端末で暗号化された文字列（enc）なので、ここでは「誰が読めるか」だけを決める
 // ・新しい医院を作れるのは、下の OWNER_EMAILS に書いたアカウントだけ
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -32,7 +33,8 @@ service cloud.firestore {
     match /clinics/{cid} {
       allow get: if isMember(cid);
       allow create: if isCreator() && request.resource.data.owner == request.auth.uid;
-      allow update: if isSup(cid) && request.resource.data.owner == resource.data.owner;
+      allow update: if (isSup(cid) && request.resource.data.owner == resource.data.owner)
+                    || (isMember(cid) && role(cid) == 'off' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['finSet']));   // 事務は検査代・歩合の設定だけ
       allow delete: if false;
 
       match /members/{uid} {
@@ -72,6 +74,17 @@ service cloud.firestore {
                       && request.resource.data.den == resource.data.den
                       && request.resource.data.case == resource.data.case;
         allow delete: if canWrite(cid) && (role(cid) == 'sup' || resource.data.den == request.auth.uid);   // 症例の削除のとき
+      }
+
+      // 売上・報酬の表（事務用の鍵で暗号化）。事務は治療の中身（cases/msgs）には一切アクセスできない
+      match /fin/{caseId} {
+        allow read: if isMember(cid) && (role(cid) in ['sup', 'dir', 'off'] || resource.data.den == request.auth.uid);
+        allow create: if canWrite(cid) && (role(cid) == 'sup' || request.resource.data.den == request.auth.uid);
+        allow update: if (canWrite(cid) && (role(cid) == 'sup' || resource.data.den == request.auth.uid)
+                          && request.resource.data.den == resource.data.den)
+                      || (isMember(cid) && role(cid) == 'off'
+                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['off', 'u']));
+        allow delete: if canWrite(cid) && (role(cid) == 'sup' || resource.data.den == request.auth.uid);
       }
 
       match /reads/{rid} {

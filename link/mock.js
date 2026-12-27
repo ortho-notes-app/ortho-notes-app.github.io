@@ -18,7 +18,8 @@
   const put = (k, v) => { const tx = idb.transaction('kv', 'readwrite'); v === undefined ? tx.objectStore('kv').delete(k) : tx.objectStore('kv').put(v, k); };
   const parent = p => p.split('/').slice(0, -1).join('/');
   const test = (d, w) => (w || []).every(([f, op, v]) => op === '==' ? d[f] === v : op === '>' ? (d[f] || 0) > v : true);
-  function emit(p, d){ for (const s of subs) if (parent(p) === s.col){ const id = p.split('/').pop(), had = s.seen.has(id); if (d && test(d, s.w)){ s.seen.add(id); s.cb([{id, data:d, removed:false, pending:false}]); } else if (had){ s.seen.delete(id); s.cb([{id, data:d || {}, removed:true}]); } } }
+  const docSubs = new Set();
+  function emit(p, d){ for (const w of docSubs) if (w.p === p) w.cb(d ? JSON.parse(JSON.stringify(d)) : null); for (const s of subs) if (parent(p) === s.col){ const id = p.split('/').pop(), had = s.seen.has(id); if (d && test(d, s.w)){ s.seen.add(id); s.cb([{id, data:d, removed:false, pending:false}]); } else if (had){ s.seen.delete(id); s.cb([{id, data:d || {}, removed:true}]); } } }
   bc.onmessage = e => { const {p, d} = e.data; d ? DB.set(p, d) : DB.delete(p); emit(p, d); };
   const lag = () => new Promise(r => setTimeout(r, 5));
   const fix = d => { const o = {}; for (const [k, v] of Object.entries(d)) o[k] = v === TS ? Date.now() : v; return o; };
@@ -39,6 +40,7 @@
     listen(col, w, cb){ const s = {col, w, cb, seen:new Set()}; subs.add(s);
       ready.then(() => { const ch = []; for (const [k, d] of DB) if (parent(k) === col && test(d, w)){ s.seen.add(k.split('/').pop()); ch.push({id:k.split('/').pop(), data:d, removed:false, pending:false}); } cb(ch); });
       return () => subs.delete(s); },
+    watchDoc(p, cb){ const w = {p, cb}; docSubs.add(w); return () => docSubs.delete(w); },
     async delFile(p){ await ready; FILES.delete(p); put('file:' + p); },
     async upload(p, u){ await ready; FILES.set(p, u); put('file:' + p, u); },
     async download(p){ await ready; await lag(); let u = FILES.get(p);

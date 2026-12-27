@@ -134,6 +134,23 @@ button.warnBtn{background:#d97706;border-color:#d97706}
 .chip{border-radius:999px;padding:5px 14px;font-size:13px;background:#fff;border:1px solid #cbd5e1;color:#334155}.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .applRow{gap:4px;margin-top:6px;align-items:center;flex-wrap:nowrap}.applRow .chip{flex:none;width:132px;padding:5px 6px}.applRow input{flex:1;min-width:0}.applRow .par{color:#64748b}
 .delBox p{line-height:1.7}.delWho{background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;margin:8px 0}.delWarn{color:#b91c1c;font-weight:600;font-size:13px}button.danger.solid{background:#dc2626;color:#fff;border-color:#dc2626}button.danger.solid:disabled{opacity:.45;cursor:not-allowed}
+
+/* 売上・報酬 */
+body.offMode #listPane, body.offMode #chatPane{display:none!important}
+body.offMode .app{grid-template-columns:minmax(0,1fr)!important}
+.finCtl{gap:6px;flex-wrap:wrap;margin-top:10px}.finCtl input[type=date],.finCtl select{width:auto}
+.finCards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.finCards>div{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px}
+.finCards>div.wide{grid-column:span 2}.finCards>div.pay{background:#eef2ff;border-color:#c7d2fe}
+.finCards span{display:block;font-size:12px;color:#64748b}.finCards b{font-size:24px;color:var(--navy)}.finCards b small{font-size:12px;margin-left:2px}
+.finCards em{display:block;font-style:normal;font-size:11.5px;color:#64748b}
+.finSet{gap:16px;flex-wrap:wrap;margin-top:10px;font-size:13px}.finSet label{display:flex;align-items:center;gap:4px;margin:0}
+.finIn{width:110px;text-align:right;padding:4px 6px}.finNote{width:130px;padding:4px 6px}
+.finWrap{overflow-x:auto}.finTab{width:100%;border-collapse:collapse;font-size:13px}.finTab th{text-align:left;font-size:11.5px;color:#64748b;font-weight:600;border-bottom:1px solid #e2e8f0;padding:6px 4px;white-space:nowrap}
+.finTab td{border-bottom:1px solid #f1f5f9;padding:6px 4px;vertical-align:middle}.finTab td small{display:block}.finTab td.num{text-align:right;white-space:nowrap}
+.finTab td.inP{color:#1d4ed8;font-weight:600}.finTab td.outP{color:#94a3b8}.finTab td.need .finIn{border-color:#f59e0b;background:#fffbeb}
+.feeRow{align-items:center;gap:4px}.feeRow input{max-width:200px;text-align:right}.yenMk{color:#64748b}
+@media (max-width:900px){.finCards{grid-template-columns:1fr 1fr}.finCards>div.wide{grid-column:span 2}}
 .homeB.on{background:#eef2ff;border-color:#c7d2fe;color:#3730a3}
 .dxLab{display:flex;align-items:center;gap:6px}.dxLab .palB{padding:2px 6px}.dxPv{font-size:12.5px;margin:3px 0 2px;min-height:0}
 .palB{font-size:12px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;color:#334155}
@@ -463,6 +480,7 @@ let ROLE = '';   // 'sup' / 'dir' / 'den:<uid>'（ログイン後に core.js が
 const isSup = () => ROLE === 'sup';
 const isDir = () => ROLE === 'dir';
 const isDen = () => ROLE.startsWith('den:');
+const isOff = () => ROLE === 'off';   // 事務：売上・報酬だけを見る（治療の中身は見ない）
 const seeAll = () => isSup() || isDir();
 const DIR_SELF = () => (LINK.user && LINK.user.uid) || 'dir';   // 院長が自分の症例を出すときの担当医ID（完成版はログイン中のuid）
 const myDen = () => ROLE.startsWith('den:') ? ROLE.slice(4) : isDir() ? DIR_SELF() : null;
@@ -495,7 +513,7 @@ function addSys(c, text){ (S.msgs[c.id] = S.msgs[c.id] || []).push({id:uid(), ro
 function setStatus(c, st, sysText){ c.status = st; c.updated = now(); if (sysText) addSys(c, sysText); }
 
 /* ====== 描画 ====== */
-function render(){ renderRole(); renderList(); renderMain(); renderChat(); renderMnav(); renderBell(); }
+function render(){ document.body.classList.toggle('offMode', isOff()); renderRole(); if (!isOff()){ renderList(); renderChat(); } renderMain(); renderMnav(); renderBell(); }
 function remoteRender(){ renderChat(); renderList(); renderBell(); notifyNew(); if (isM()){ renderMHead(); renderMAct(); } const a = document.activeElement; const busy = a && $('#mainPane').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && (a.tagName === 'SELECT' || String(a.value || '').trim());
   if (!busy){ const fsel = a && a.closest && a.closest('.rep') ? '#' + a.closest('.rep').id + ' .cmtIn input' : null; const y = $('#mainPane').scrollTop; renderMain(); $('#mainPane').scrollTop = y; if (fsel && $(fsel)) $(fsel).focus(); } }
 function renderRole(){
@@ -509,12 +527,13 @@ function renderMnav(){ renderMHead(); renderPanes(); renderMAct(); }
 function renderMHead(){
   const h = $('#mhead'); if (!h) return; const c = curCase(), n = myEvents().filter(e => e.unread).length;
   h.innerHTML = `${c ? `<button onclick="mBack()" title="戻る">‹</button>` : `<button onclick="mMenu()" title="メニュー">☰</button>`}
-    <div class="mt">${c ? esc(pname(c)) + `<small>${esc(seeAll() ? denName(c.dentist) : SUP_NAME + 'に相談中')}</small>` : (UI.showArc ? 'アーカイブ済み' : seeAll() ? 'すべての症例' : 'わたしの症例') + `<small>${esc(myName())}・${esc(LINK.clinic ? LINK.clinic.name : '')}</small>`}</div>
-    ${(isDir() && !dirAsks()) ? '<span style="width:42px"></span>' : `<button onclick="openBell()" title="お知らせ">🔔${n ? `<span class="bn">${n}</span>` : ''}</button>`}${c ? `<button onclick="moreMenu('${c.id}', event)" title="その他">⋯</button>` : `<button onclick="openAccount()" title="アカウント">👤</button>`}`;
+    <div class="mt">${c ? esc(pname(c)) + `<small>${esc(seeAll() ? denName(c.dentist) : SUP_NAME + 'に相談中')}</small>` : (UI.showArc ? 'アーカイブ済み' : isOff() || UI.fin ? '売上・報酬' : seeAll() ? 'すべての症例' : 'わたしの症例') + `<small>${esc(myName())}・${esc(LINK.clinic ? LINK.clinic.name : '')}</small>`}</div>
+    ${((isDir() && !dirAsks()) || isOff()) ? '<span style="width:42px"></span>' : `<button onclick="openBell()" title="お知らせ">🔔${n ? `<span class="bn">${n}</span>` : ''}</button>`}${c ? `<button onclick="moreMenu('${c.id}', event)" title="その他">⋯</button>` : `<button onclick="openAccount()" title="アカウント">👤</button>`}`;
 }
 function mBack(){ if (UI.tab === 'chat'){ UI.tab = UI.prevTab || 'data'; } else { UI.caseId = null; } render(); }
 function mMenu(){ openAccount(); }
 function renderPanes(){
+  if (isOff()){ ['list', 'main', 'chat'].forEach(k => $('#' + k + 'Pane').classList.toggle('mon', k === 'main')); return; }
   if (!isM()){ ['list', 'main', 'chat'].forEach(k => $('#' + k + 'Pane').classList.remove('mon')); return; }
   const k = !UI.caseId ? 'list' : UI.tab === 'chat' ? 'chat' : 'main';
   ['list', 'main', 'chat'].forEach(x => $('#' + x + 'Pane').classList.toggle('mon', x === k));
@@ -583,10 +602,11 @@ function renderList(){
   renderListItems();
   if (keepFocus){ const i = $('#listQ'); i.focus(); i.setSelectionRange(pos, pos); }
 }
-function goHome(){ if (UI.editBase) cancelEditBase(); UI.caseId = null; UI.showArc = false; render(); }
-function openCase(id){ if (UI.editBase && UI.editBase !== id) cancelEditBase(); UI.caseId = id; UI.setId = 'base'; const c = curCase(); UI.tab = (denCtx(c) && ['draft', 'needmore'].includes(c.status)) ? 'data' : (isSup() && ['submitted', 'reviewing'].includes(c.status) ? 'data' : UI.tab || 'data'); UI.pend = []; render(); }
+function goHome(){ if (UI.editBase) cancelEditBase(); UI.fin = false; UI.caseId = null; UI.showArc = false; render(); }
+function openCase(id){ if (UI.editBase && UI.editBase !== id) cancelEditBase(); UI.fin = false; UI.caseId = id; UI.setId = 'base'; const c = curCase(); UI.tab = (denCtx(c) && ['draft', 'needmore'].includes(c.status)) ? 'data' : (isSup() && ['submitted', 'reviewing'].includes(c.status) ? 'data' : UI.tab || 'data'); UI.pend = []; render(); }
 
 function renderMain(){
+  if (isOff() || UI.fin){ const y = $('#mainPane').scrollTop; $('#mainPane').innerHTML = finView(); $('#mainPane').scrollTop = y; return; }
   if (!isM() && UI.tab === 'chat') UI.tab = 'data';
   const c = curCase(), el = $('#mainPane');
   if (!c && seeAll()){ el.innerHTML = dashboard(); return; }
@@ -1027,6 +1047,8 @@ function tabDx(c){
   if (isSup()){
     return `<div class="card"><h3>診断・治療方針</h3><div class="muted" style="margin-bottom:4px">今後、Ortho Notesで作った診断のまとめ・治療方針・説明資料をここに取り込めるようにする予定です（いまは手入力）。</div>
       ${DX_FIELDS.map(([k, n, ta]) => k === 'appliance' ? applEditor(d) : `<label class="dxLab">${esc(n)} <button class="mini palB" title="歯式を入れる" onclick="openPal($('#dx_${k}'))">${TOOTH_ICO}</button></label>${ta ? `<textarea id="dx_${k}" oninput="setDx('${k}',this.value);dxPv('${k}',this.value)">${esc(d[k] || '')}</textarea>` : `<input id="dx_${k}" value="${esc(d[k] || '')}" oninput="setDx('${k}',this.value);dxPv('${k}',this.value)">`}<div class="dxPv" id="dxpv_${k}">${dxPvHtml(d[k])}</div>`).join('')}
+      <label class="dxLab">治療費（税込・円）<span class="muted" style="font-size:11.5px;font-weight:400">売上・報酬の集計に使います。あとで事務の方も直せます</span></label>
+      <div class="row feeRow"><span class="yenMk">¥</span><input id="dx_fee" inputmode="numeric" placeholder="例：800000" value="${esc(fmtNum(d.fee))}" oninput="setDx('fee', String(numOf(this.value) ?? ''))" onblur="this.value=fmtNum(this.value)"></div>
       <div class="grpT" style="margin-top:16px">ポリゴン分析・資料の添付</div>
       <div class="muted" style="font-size:12.5px">Ortho Notesのポリゴン図（画像）や説明資料（PDF）などを添付できます。「共有」を押すと先生の画面に出ます。</div>
       ${attList(d.att || [], true)}
@@ -1038,11 +1060,12 @@ function tabDx(c){
   const sv = d.shared || d;
   return `<div class="card dxv"><h3>診断・治療方針</h3><div class="muted">監修医より ${fmtT(d.sharedAt)} 共有</div>
     ${DX_FIELDS.filter(([k]) => (sv[k] || '').trim()).map(([k, n]) => `<h4>${esc(n)}</h4><p style="white-space:pre-wrap">${rich(sv[k])}</p>`).join('')}
+    ${numOf(sv.fee) != null ? `<h4>治療費（税込）</h4><p>${yen(numOf(sv.fee))}</p>` : ''}
     ${(sv.att || []).length ? `<h4>ポリゴン分析・資料</h4>${attList(sv.att, false)}` : ''}</div>`;
 }
 function setDx(k, v){ const c = curCase(); c.dx = c.dx || {}; c.dx[k] = v; if (c.status === 'submitted'){ c.status = 'reviewing'; autoPhase(c, '診断待ち'); renderList(); } c.updated = now(); save(); }
 function shareDx(){
-  const c = curCase(), d = c.dx; d.shared = Object.fromEntries(DX_FIELDS.map(([k]) => [k, d[k] || ''])); d.shared.att = (d.att || []).slice(); const first = !d.sharedAt; d.sharedAt = now(); autoPhase(c, '治療開始待ち');
+  const c = curCase(), d = c.dx; d.shared = Object.fromEntries(DX_FIELDS.map(([k]) => [k, d[k] || ''])); d.shared.att = (d.att || []).slice(); d.shared.fee = d.fee || ''; const first = !d.sharedAt; d.sharedAt = now(); if (first) d.firstSharedAt = d.sharedAt; autoPhase(c, '治療開始待ち');
   setStatus(c, c.status === 'treating' ? 'treating' : 'shared', first ? '監修医が診断・治療方針を共有しました' : '監修医が診断・治療方針を更新しました');
   save(true); render();
 }
@@ -1169,6 +1192,7 @@ function seenBy(c, ts){ const k = otherReadKey(c); return k && ((S.read[k] || {}
 
 /* --- 通知（ベル・画面の通知・デスクトップ通知） --- */
 function myEvents(){
+  if (isOff()) return [];
   
   const me = isSup() ? 'sup' : 'den', out = [];
   for (const c of visibleCases()){ if (viewOnly(c)) continue;
@@ -1183,7 +1207,7 @@ function myEvents(){
 const plain = t => String(t || '').replace(PAL_RE, (m, code) => palPlain(palParse(code))).replace(PAL_RE2, (m, t2) => t2);
 function renderBell(){
   const b = $('#bellBtn'); if (!b) return;
-  b.style.display = (isDir() && !dirAsks()) ? 'none' : '';
+  b.style.display = ((isDir() && !dirAsks()) || isOff()) ? 'none' : '';
   const n = myEvents().filter(e => e.unread).length;
   b.querySelector('.bn').textContent = n || ''; b.querySelector('.bn').style.display = n ? '' : 'none';
 }
@@ -1346,10 +1370,97 @@ function drawStats(){
       <p class="muted" style="font-size:11px;margin-top:10px">※ 先生が「監修医に提出する」を押した日で数えています（下書きは含みません）。</p></div>`;
 }
 
+
+/* ====== 売上・報酬（事務・監修医・院長） ======
+   相談＝先生が提出した日、診断（検査）＝監修医が最初に方針を共有した日、成約＝治療開始日。
+   監修医への報酬＝検査代×診断数＋治療費×歩合（治療開始した症例）。治療費は方針の金額が初期値で、事務が直すとそちらが優先。 */
+let FIN = null;
+const numOf = v => { const s = String(v == null ? '' : v).replace(/[^\d.]/g, ''); return s === '' ? null : Number(s); };
+const fmtNum = v => { const n = numOf(v); return n == null ? '' : n.toLocaleString('ja-JP'); };
+const yen = n => n == null ? '—' : '¥' + Math.round(n).toLocaleString('ja-JP');
+function finSetGet(){ return Object.assign({exam:0, rate:25}, S.finSet || {}); }
+function finSetPut(v){ S.finSet = v; save(); }
+const canEditFin = () => isOff() || isSup();
+function finSum(c){ const d = c.dx || {}; return {name:c.info.name || '', pid:c.info.pid || '', dentist:c.dentist, submittedAt:c.submittedAt || 0, dxAt:d.firstSharedAt || d.sharedAt || 0, startDate:c.treatStartDate || '', planFee:numOf(d.fee), archived:!!c.archived}; }
+function finRows(){
+  S.fin = S.fin || {}; const rows = [], seen = new Set();
+  for (const c of S.cases) if (c.submittedAt){ seen.add(c.id); rows.push(Object.assign({id:c.id}, finSum(c), {off:(S.fin[c.id] || {}).off || {}})); }
+  for (const [id, f] of Object.entries(S.fin)) if (!seen.has(id) && f.sum) rows.push(Object.assign({id}, f.sum, {off:f.off || {}}));
+  const set = finSetGet();
+  return rows.map(r => { const fee = r.off.fee != null && r.off.fee !== '' ? numOf(r.off.fee) : r.planFee; const exam = r.off.exam != null && r.off.exam !== '' ? numOf(r.off.exam) : (r.dxAt ? numOf(set.exam) : null);
+    return Object.assign(r, {fee, feeBy:(r.off.fee != null && r.off.fee !== '') ? 'edit' : r.planFee != null ? 'plan' : '', exam, examBy:(r.off.exam != null && r.off.exam !== '') ? 'edit' : 'set'}); });
+}
+function openFin(){ const t = new Date(); FIN = FIN || {from:ymdOf(new Date(t.getFullYear(), t.getMonth(), 1)), to:ymdOf(t), den:''}; UI.fin = true; UI.caseId = null; render(); }
+function finRange(k){ const t = new Date(), y = t.getFullYear(), m = t.getMonth(), rows = finRows();
+  const first = Math.min(t.getTime(), ...rows.map(r => r.submittedAt).filter(Boolean));
+  const r = {thisM:[new Date(y, m, 1), t], lastM:[new Date(y, m - 1, 1), new Date(y, m, 0)], last3:[new Date(y, m - 2, 1), t], thisY:[new Date(y, 0, 1), t], all:[new Date(first), t]}[k];
+  FIN.from = ymdOf(r[0]); FIN.to = ymdOf(r[1]); renderMain(); }
+function finCalc(){
+  if (FIN.from > FIN.to){ const t = FIN.from; FIN.from = FIN.to; FIN.to = t; }
+  const from = new Date(FIN.from + 'T00:00:00').getTime(), to = new Date(FIN.to + 'T00:00:00').getTime() + 864e5, set = finSetGet(), rate = (numOf(set.rate) ?? 25) / 100;
+  const inP = t => t && t >= from && t < to, dOf = s => s ? new Date(s + 'T00:00:00').getTime() : 0;
+  const rows = finRows().filter(r => !FIN.den || r.dentist === FIN.den).map(r => {
+    const c = inP(r.submittedAt), d = inP(r.dxAt), s = inP(dOf(r.startDate));
+    return Object.assign(r, {inC:c, inD:d, inS:s, pay:(d ? (r.exam || 0) : 0) + (s ? (r.fee || 0) * rate : 0)});
+  }).filter(r => r.inC || r.inD || r.inS).sort((a, b) => (a.submittedAt || 0) - (b.submittedAt || 0));
+  const cons = rows.filter(r => r.inC), dx = rows.filter(r => r.inD), st = rows.filter(r => r.inS);
+  const won = cons.filter(r => r.startDate).length, sales = st.reduce((a, r) => a + (r.fee || 0), 0), examSum = dx.reduce((a, r) => a + (r.exam || 0), 0);
+  return {rows, cons:cons.length, dx:dx.length, st:st.length, won, rate:cons.length ? Math.round(won / cons.length * 100) : 0, sales, examSum, share:sales * rate, pay:examSum + sales * rate, ratePct:rate * 100, set, noFee:st.filter(r => r.fee == null).length};
+}
+function finView(){
+  if (!FIN){ const t = new Date(); FIN = {from:ymdOf(new Date(t.getFullYear(), t.getMonth(), 1)), to:ymdOf(t), den:''}; }
+  const R = finCalc(), ed = canEditFin(), set = R.set, dl = s => s ? s.replace(/-/g, '/') : '—';
+  const inp = (id, k, v, ph) => ed ? `<input class="finIn" inputmode="numeric" value="${esc(fmtNum(v))}" placeholder="${ph}" onchange="finEdit('${id}','${k}',this.value)">` : (v == null ? '—' : yen(numOf(v)));
+  return `<div class="card finTop"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <h3 style="margin:0;border:none;padding:0">💴 売上・報酬</h3>
+      <span class="row" style="gap:6px">${isOff() ? '' : `<button class="mini" onclick="goHome()">← 症例の画面に戻る</button>`}<button class="mini" onclick="finCsv()">⬇ CSV</button><button class="primary mini" onclick="finPrint()">印刷・PDF</button></span></div>
+    <div class="row finCtl"><input type="date" value="${FIN.from}" onchange="FIN.from=this.value;renderMain()"> 〜 <input type="date" value="${FIN.to}" onchange="FIN.to=this.value;renderMain()">
+      ${[['thisM', '今月'], ['lastM', '先月'], ['last3', '直近3か月'], ['thisY', '今年'], ['all', '全期間']].map(([k, t]) => `<button class="mini" onclick="finRange('${k}')">${t}</button>`).join('')}
+      <select onchange="FIN.den=this.value;renderMain()"><option value="">すべての先生</option>${DENTISTS.map(d => `<option value="${d.id}" ${FIN.den === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
+    <div class="finCards">
+      <div><span>新規相談</span><b>${R.cons}<small>件</small></b></div>
+      <div><span>診断（検査）</span><b>${R.dx}<small>件</small></b></div>
+      <div><span>治療開始（成約）</span><b>${R.st}<small>件</small></b></div>
+      <div><span>成約率</span><b>${R.rate}<small>%</small></b><em>この期間の相談 ${R.cons}件のうち ${R.won}件が治療開始</em></div>
+      <div class="wide"><span>治療費の合計（売上）</span><b>${yen(R.sales)}</b><em>この期間に治療を開始した症例</em></div>
+      <div class="wide pay"><span>監修医への報酬</span><b>${yen(R.pay)}</b><em>検査代 ${yen(R.examSum)}（${R.dx}件）＋ 治療費の${R.ratePct}% ${yen(R.share)}</em></div>
+    </div>
+    ${R.noFee ? `<div class="alert warn" style="margin-top:10px">治療を開始したのに治療費が入っていない症例が ${R.noFee}件 あります。下の表で入れてください。</div>` : ''}
+    <div class="row finSet">${ed ? `<label>検査代（1件）¥<input class="finIn" inputmode="numeric" value="${esc(fmtNum(set.exam))}" onchange="finSetEdit('exam',this.value)"></label><label>治療費の歩合 <input class="finIn" style="width:56px" inputmode="numeric" value="${esc(set.rate)}" onchange="finSetEdit('rate',this.value)"> %</label>` : `<span>検査代（1件）${yen(numOf(set.exam))}　治療費の歩合 ${esc(set.rate)}%</span>`}</div></div>
+  <div class="card"><h3>症例ごと（${R.rows.length}件）</h3>
+    ${R.rows.length ? `<div class="finWrap"><table class="finTab"><tr><th>患者</th><th>先生</th><th>相談日</th><th>診断日</th><th>治療開始</th><th>治療費（税込）</th><th>検査代</th><th>報酬</th><th>メモ</th></tr>
+    ${R.rows.map(r => `<tr><td><b>${esc(r.name || '（名前なし）')}</b>${r.pid ? `<br><small class="muted">${esc(r.pid)}</small>` : ''}</td><td>${esc(denName(r.dentist))}</td>
+      <td class="${r.inC ? 'inP' : 'outP'}">${r.submittedAt ? fmtD(r.submittedAt) : '—'}</td><td class="${r.inD ? 'inP' : 'outP'}">${r.dxAt ? fmtD(r.dxAt) : '—'}</td><td class="${r.inS ? 'inP' : 'outP'}">${dl(r.startDate)}</td>
+      <td class="${r.inS && r.fee == null ? 'need' : ''}">${inp(r.id, 'fee', r.fee, r.inS ? '未入力' : '')}${r.feeBy === 'plan' ? '<small class="muted">治療方針より</small>' : ''}</td>
+      <td>${r.dxAt ? inp(r.id, 'exam', r.exam, '') : '—'}</td><td class="num">${r.pay ? yen(r.pay) : '—'}</td>
+      <td>${ed ? `<input class="finNote" value="${esc(r.off.note || '')}" placeholder="入金日など" onchange="finEdit('${r.id}','note',this.value)">` : esc(r.off.note || '')}</td></tr>`).join('')}</table></div>` : '<div class="empty">この期間の症例はありません。</div>'}
+    <p class="muted" style="font-size:11.5px;margin-top:8px">※ 期間に入っている日付を青で示しています。相談＝先生が提出した日、診断＝監修医が最初に治療方針を共有した日、治療開始日で数えます。治療費は監修医が治療方針に入れた金額が初期値で、ここで直すとこちらが優先されます。検査代を 0 にすると、その症例の検査代は数えません。</p></div>`;
+}
+function finEdit(id, k, v){ S.fin = S.fin || {}; const f = S.fin[id] = S.fin[id] || {}; f.off = Object.assign({}, f.off); f.off[k] = k === 'note' ? v : (String(v).trim() === '' ? null : numOf(v)); save(); renderMain(); }
+function finSetEdit(k, v){ const s = finSetGet(); s[k] = numOf(v) ?? 0; finSetPut(s); renderMain(); }
+function finCsv(){
+  const R = finCalc(), q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const lines = [['患者', '患者ID', '先生', '相談日', '診断日', '治療開始日', '治療費', '検査代', '報酬', 'メモ'].map(q).join(',')]
+    .concat(R.rows.map(r => [r.name, r.pid, denName(r.dentist), r.submittedAt ? fmtD(r.submittedAt) : '', r.dxAt ? fmtD(r.dxAt) : '', r.startDate || '', r.fee ?? '', r.dxAt ? (r.exam ?? '') : '', Math.round(r.pay), r.off.note || ''].map(q).join(',')));
+  lines.push('', [q('期間'), q(FIN.from + '〜' + FIN.to)].join(','), [q('新規相談'), R.cons].join(','), [q('診断'), R.dx].join(','), [q('治療開始'), R.st].join(','), [q('成約率(%)'), R.rate].join(','), [q('売上'), R.sales].join(','), [q('監修医への報酬'), Math.round(R.pay)].join(','));
+  dlBlob(new Blob(['\ufeff' + lines.join('\r\n')], {type:'text/csv'}), `売上と報酬_${FIN.from}_${FIN.to}.csv`);
+}
+function finPrint(){
+  const R = finCalc(), per = `${FIN.from.replace(/-/g, '/')} 〜 ${FIN.to.replace(/-/g, '/')}`;
+  let pv = $('#printView'); if (!pv){ pv = document.createElement('div'); pv.id = 'printView'; document.body.appendChild(pv); }
+  pv.innerHTML = `<div class="pvBar noprint"><b>売上・報酬</b><span style="flex:1"></span><button class="primary" onclick="printNow(this)">印刷・PDFで保存</button><button onclick="$('#printView').remove()">閉じる</button></div>
+    <div class="pvPage"><div class="rh"><div><div class="rt1">売上・報酬の集計</div><div class="muted">期間：${per}${FIN.den ? '　' + esc(denName(FIN.den)) : ''}　作成：${esc(myName())}　${fmtD(Date.now())}</div></div><div class="rlogo">Ortho Notes Link</div></div>
+      <div class="stBig"><div><b>${R.cons}</b><span>新規相談</span></div><div><b>${R.dx}</b><span>診断（検査）</span></div><div><b>${R.st}</b><span>治療開始</span></div><div><b>${R.rate}%</b><span>成約率</span></div></div>
+      <table class="rsum" style="margin-top:12px"><tr><th>治療費の合計（売上）</th><td>${yen(R.sales)}</td></tr><tr><th>検査代（${yen(numOf(R.set.exam))} × ${R.dx}件）</th><td>${yen(R.examSum)}</td></tr><tr><th>治療費の${R.ratePct}%</th><td>${yen(R.share)}</td></tr><tr><th>監修医への報酬 合計</th><td><b>${yen(R.pay)}</b></td></tr></table>
+      <h3 class="stH">症例ごと</h3><table class="rsum"><tr><th>患者</th><th>先生</th><th>相談日</th><th>診断日</th><th>治療開始</th><th>治療費</th><th>検査代</th><th>報酬</th></tr>
+      ${R.rows.map(r => `<tr><td>${esc(r.name)}${r.pid ? ` <small>${esc(r.pid)}</small>` : ''}</td><td>${esc(denName(r.dentist))}</td><td>${r.submittedAt ? fmtD(r.submittedAt) : '—'}</td><td>${r.dxAt ? fmtD(r.dxAt) : '—'}</td><td>${r.startDate ? r.startDate.replace(/-/g, '/') : '—'}</td><td>${yen(r.fee)}</td><td>${r.dxAt ? yen(r.exam) : '—'}</td><td>${r.pay ? yen(r.pay) : '—'}</td></tr>`).join('')}</table>
+      <p class="muted" style="font-size:11px;margin-top:10px">※ 相談＝提出日、診断＝最初に治療方針を共有した日、治療開始日で数えています。報酬＝検査代×期間内の診断数＋期間内に治療を開始した症例の治療費×${R.ratePct}%。</p></div>`;
+}
+
 /* --- ダッシュボード（監修医・院長：症例を選んでいないとき） --- */
 function dashboard(){
   const cs_ = visibleCases(), cnt = p => cs_.filter(c => phaseOf(c) === p && c.status !== 'draft').length;
-  return `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0;border:none;padding:0">${isDir() ? '院長用の一覧' : '全体の状況'}</h3><span class="row"><button onclick="openStats()">📊 新規相談の件数</button><button onclick="openRecord(null)">📄 月次の指導記録</button></span></div>
+  return `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0;border:none;padding:0">${isDir() ? '院長用の一覧' : '全体の状況'}</h3><span class="row"><button onclick="openStats()">📊 新規相談の件数</button><button onclick="openFin()">💴 売上・報酬</button><button onclick="openRecord(null)">📄 月次の指導記録</button></span></div>
       <div class="dashChips">${PHASES.map(p => `<div><b>${cnt(p)}</b><span>${p === 'その他' ? 'その他' : p}</span></div>`).join('')}</div></div>
     <div class="card"><table class="dashTab"><tr><th>患者</th><th>担当</th><th>ステータス</th><th>治療開始から</th><th>最近の動き</th></tr>
       ${cs_.map(c => { const last = Math.max(c.updated || 0, ...(S.msgs[c.id] || []).map(m => m.ts)); return `<tr onclick="openCase('${c.id}')"><td><b>${esc(pname(c))}</b>${c.info.pid ? `<small class="pidS">${esc(c.info.pid)}</small>` : ''}</td><td>${esc(denName(c.dentist))}</td><td>${c.status === 'draft' ? '下書き' : esc(phaseText(c))}${c.status === 'needmore' ? '（追加資料待ち）' : ''}</td><td>${c.treatStartDate ? treatMonths(c).toFixed(1) + 'か月' : '—'}</td><td>${fmtT(last)}</td></tr>`; }).join('')}</table></div>`;

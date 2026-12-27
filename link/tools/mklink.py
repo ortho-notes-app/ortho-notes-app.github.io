@@ -76,7 +76,7 @@ cut("/* ====== 保存（IndexedDB）とタブ間の同期 ====== */", "/* ======
 rep("const DIR_SELF = () => 'dir';", "const DIR_SELF = () => (LINK.user && LINK.user.uid) || 'dir';")
 # --- 役：ログインした人の役割 ---
 cut("let ROLE = new URLSearchParams", "const isSup = () =>", "let ROLE = '';   // 'sup' / 'dir' / 'den:<uid>'（ログイン後に core.js が決める）\n")
-rep("const myName = () => isSup() ? SUP_NAME : isDir() ? '院長' : (DENTISTS.find(d => d.id === myDen()) || {}).name;",
+rep("const myName = () => isSup() ? SUP_NAME : isDir() ? '院長' : isOff() ? '事務' : (DENTISTS.find(d => d.id === myDen()) || {}).name;",
     "const myName = () => (LINK.me && LINK.me.name) || '';")
 cut("function setRole(r){", "/* ====== 画面の状態 ====== */", "\n")
 

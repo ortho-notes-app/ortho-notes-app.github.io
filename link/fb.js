@@ -31,6 +31,7 @@ if (!window.BE && cfg && cfg.apiKey){
         id:ch.doc.id, removed:ch.type === 'removed', pending:ch.doc.metadata.hasPendingWrites,
         data:norm(ch.doc.data({serverTimestamps:'estimate'}))}))), e => err && err(e));
     },
+    watchDoc(p, cb){ return F.onSnapshot(F.doc(db, p), s => cb(s.exists() ? norm(s.data()) : null), e => console.warn(e)); },
     async upload(p, u){ await ST.uploadBytes(ST.ref(st, p), u, {contentType:'application/octet-stream'}); },
     async download(p){ return new Uint8Array(await ST.getBytes(ST.ref(st, p))); },
     async delFile(p){ try { await ST.deleteObject(ST.ref(st, p)); } catch(e){ if (e.code !== 'storage/object-not-found') throw e; } },

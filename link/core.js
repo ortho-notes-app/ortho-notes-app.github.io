@@ -6,14 +6,14 @@
    - 医院の鍵は「合言葉」から作った鍵で包んで医院の設定に置く。合言葉はサーバーに送らない。
    - 画面側（index.html）は、これまでどおり S（症例・メッセージ・既読）を読み書きして save() を呼ぶだけ。
    ===================================================================== */
-const LINK = {user:null, cid:null, clinic:null, K:null, me:null, members:{}, docs:null, sent:{cases:{}, msgs:{}, reads:{}}, unsub:[], clinics:{}};
+const LINK = {user:null, cid:null, clinic:null, K:null, Kf:null, me:null, members:{}, docs:null, sent:{cases:{}, msgs:{}, reads:{}}, unsub:[], clinics:{}};
 const PIX = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const te = new TextEncoder(), td = new TextDecoder();
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
 const longId = () => Array.from(rnd(12), x => x.toString(36).padStart(2, '0')).join('').slice(0, 20);
-const ROLE_NAME = {sup:'監修医', den:'担当医', dir:'院長'};
+const ROLE_NAME = {sup:'監修医', den:'担当医', dir:'院長', off:'事務'};
 
 /* ---------- 端末内の保管（鍵・暗号文のキャッシュ） ---------- */
 let LDB = null;
@@ -30,10 +30,26 @@ async function kekFrom(pass, salt, it){
 async function wrapWith(pass, K){ const salt = rnd(16), iv = rnd(12), it = 600000, kek = await kekFrom(pass, salt, it); const w = new Uint8Array(await crypto.subtle.wrapKey('raw', K, kek, {name:'AES-GCM', iv})); return {v:1, salt:b64(salt), iv:b64(iv), it, w:b64(w)}; }
 async function openKey(pass, kw, extractable){ const kek = await kekFrom(pass, unb64(kw.salt), kw.it); return crypto.subtle.unwrapKey('raw', unb64(kw.w), kek, {name:'AES-GCM', iv:unb64(kw.iv)}, {name:'AES-GCM'}, !!extractable, ['encrypt', 'decrypt']); }
 async function newClinicKey(pass){ const K = await crypto.subtle.generateKey({name:'AES-GCM', length:256}, true, ['encrypt', 'decrypt']); const kw = await wrapWith(pass, K); return {kw, K:await openKey(pass, kw, false)}; }
-async function encBytes(u, aad){ const iv = rnd(12), p = {name:'AES-GCM', iv}; if (aad) p.additionalData = te.encode(aad); const ct = new Uint8Array(await crypto.subtle.encrypt(p, LINK.K, u)); const o = new Uint8Array(12 + ct.length); o.set(iv); o.set(ct, 12); return o; }
-async function decBytes(u, aad){ const p = {name:'AES-GCM', iv:u.subarray(0, 12)}; if (aad) p.additionalData = te.encode(aad); return new Uint8Array(await crypto.subtle.decrypt(p, LINK.K, u.subarray(12))); }
-const encJSON = async (o, aad) => b64(await encBytes(te.encode(JSON.stringify(o)), aad));
-const decJSON = async (s, aad) => JSON.parse(td.decode(await decBytes(unb64(s), aad)));
+async function encBytes(u, aad, key){ const iv = rnd(12), p = {name:'AES-GCM', iv}; if (aad) p.additionalData = te.encode(aad); const ct = new Uint8Array(await crypto.subtle.encrypt(p, key || LINK.K, u)); const o = new Uint8Array(12 + ct.length); o.set(iv); o.set(ct, 12); return o; }
+async function decBytes(u, aad, key){ const p = {name:'AES-GCM', iv:u.subarray(0, 12)}; if (aad) p.additionalData = te.encode(aad); return new Uint8Array(await crypto.subtle.decrypt(p, key || LINK.K, u.subarray(12))); }
+const encJSON = async (o, aad, key) => b64(await encBytes(te.encode(JSON.stringify(o)), aad, key));
+const decJSON = async (s, aad, key) => JSON.parse(td.decode(await decBytes(unb64(s), aad, key)));
+
+/* 事務用の鍵（Kf）：売上・報酬の表だけを暗号化する別の鍵。治療の中身（K）とは分けてあり、事務の方はKfしか持たない。
+   医院の鍵Kで包んだもの（kfK）と、事務用の合言葉で包んだもの（kfOff）を医院の設定に置く。 */
+const importKf = raw => crypto.subtle.importKey('raw', raw, {name:'AES-GCM'}, false, ['encrypt', 'decrypt']);
+async function kekEnc(pass, salt, it){ const base = await crypto.subtle.importKey('raw', te.encode(pass.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({name:'PBKDF2', hash:'SHA-256', salt, iterations:it}, base, {name:'AES-GCM', length:256}, false, ['encrypt', 'decrypt']); }
+async function ensureKf(){
+  const cl = LINK.clinic;
+  if (cl.kfK){ try { LINK.Kf = await importKf(await decBytes(unb64(cl.kfK), 'kf')); } catch(e){ console.warn('事務用の鍵を開けませんでした', e); } return; }
+  if (isSup()){ const raw = rnd(32), kfK = b64(await encBytes(raw, 'kf')); await BE.set(`clinics/${LINK.cid}`, {kfK}, true); cl.kfK = kfK; LINK.Kf = await importKf(raw); }
+}
+async function setOffPass(pass){
+  const raw = await decBytes(unb64(LINK.clinic.kfK), 'kf'), salt = rnd(16), iv = rnd(12), it = 600000, kek = await kekEnc(pass, salt, it);
+  const w = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, kek, raw)), kfOff = {v:1, salt:b64(salt), iv:b64(iv), it, w:b64(w)};
+  await BE.set(`clinics/${LINK.cid}`, {kfOff}, true); LINK.clinic.kfOff = kfOff;
+}
+async function openKfOff(pass, kw){ const kek = await kekEnc(pass, unb64(kw.salt), kw.it); return importKf(new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(kw.iv)}, kek, unb64(kw.w)))); }
 const passOK = p => p.length >= 10;
 
 /* ---------- 写真・PDF：暗号化してStorageへ。症例の中には "f:症例ID/ファイルID" だけを書く ---------- */
@@ -125,7 +141,7 @@ function mergeDeep(r, l){   // r：相手の版、l：こちらの未保存の�
   return l;
 }
 let rrT = null;
-function remoteSoon(){ clearTimeout(rrT); rrT = setTimeout(() => { if (S && LINK.K) remoteRender(); }, 120); }
+function remoteSoon(){ clearTimeout(rrT); rrT = setTimeout(() => { if (S && (LINK.K || LINK.Kf)) remoteRender(); }, 120); }
 
 async function applyDoc(col, id, d){
   try {
@@ -147,6 +163,13 @@ async function applyDoc(col, id, d){
       if (!cur){ list.push(m); list.sort((a, b) => a.ts - b.ts); }
       else if (JSON.stringify(cur) !== js){ if (sent === undefined || JSON.stringify(cur) === sent) replaceObj(cur, m); else { replaceObj(cur, mergeDeep(m, cur)); save(); } }
       LINK.sent.msgs[id] = js;
+    } else if (col === 'fin'){
+      if (!LINK.Kf) return;
+      S.fin = S.fin || {}; const cur = S.fin[id] = S.fin[id] || {};
+      if (d.sum){ cur.sum = await decJSON(d.sum, 'fin-sum/' + id, LINK.Kf); if (!S.cases.length || !S.cases.some(c => c.id === id)) LINK.sent.finSum[id] = JSON.stringify(cur.sum); }
+      if (d.off){ const off = await decJSON(d.off, 'fin-off/' + id, LINK.Kf), js = JSON.stringify(off), sent = LINK.sent.finOff[id];
+        if (sent === undefined || JSON.stringify(cur.off || {}) === sent) cur.off = off; else { cur.off = Object.assign({}, off, cur.off); save(); }
+        LINK.sent.finOff[id] = js; }
     } else if (col === 'reads'){
       const r = S.read[d.key] = S.read[d.key] || {}; r[d.case] = Math.max(r[d.case] || 0, d.t || 0);
       if (d.key === readKey()) LINK.sent.reads[d.case] = Math.max(LINK.sent.reads[d.case] || 0, d.t || 0);
@@ -156,7 +179,7 @@ async function applyDoc(col, id, d){
 async function onRemote(col, changes){
   const D = LINK.docs[col];
   for (const ch of changes){
-    if (ch.removed) continue;
+    if (ch.removed){ if (col === 'fin' && S && S.fin){ delete S.fin[ch.id]; delete D[ch.id]; } continue; }
     D[ch.id] = ch.data;
     if (!ch.pending && ch.data.u) LINK.docs.last[col] = Math.max(LINK.docs.last[col] || 0, ch.data.u);
     await applyDoc(col, ch.id, ch.data);
@@ -175,12 +198,16 @@ function listenCol(col, useLast){
 }
 async function startSync(){
   stopSync();
-  LINK.docs = await lget('kv', dkey()) || {cases:{}, msgs:{}, reads:{}, last:{}};
-  LINK.sent = {cases:{}, msgs:{}, reads:{}};
-  loadLocal(); S = emptyS();
-  for (const col of ['cases', 'msgs', 'reads']) for (const [id, d] of Object.entries(LINK.docs[col])) await applyDoc(col, id, d);
+  LINK.docs = Object.assign({cases:{}, msgs:{}, reads:{}, fin:{}, last:{}}, await lget('kv', dkey()) || {});
+  LINK.sent = {cases:{}, msgs:{}, reads:{}, finSum:{}, finOff:{}};
+  loadLocal(); S = emptyS(); S.fin = {};
+  const off = isOff(), cols = off ? [] : ['cases', 'msgs', 'reads'];
+  if (!off && LINK.K) await ensureKf().catch(e => console.warn(e));
+  const finToo = LINK.Kf && (off || seeAll());
+  for (const col of cols.concat(finToo ? ['fin'] : [])) for (const [id, d] of Object.entries(LINK.docs[col])) await applyDoc(col, id, d);
   render();
-  for (const col of ['cases', 'msgs', 'reads']) LINK.unsub.push(listenCol(col, true));
+  for (const col of cols.concat(finToo ? ['fin'] : [])) LINK.unsub.push(listenCol(col, true));
+  if (BE.watchDoc) LINK.unsub.push(BE.watchDoc(`clinics/${LINK.cid}`, cl => { if (!cl) return; const ch = JSON.stringify(cl.finSet || {}) !== JSON.stringify(LINK.clinic.finSet || {}); LINK.clinic = cl; if (ch && S) remoteSoon(); }));
   LINK.unsub.push(BE.listen(COL('members'), [], ch => { ch.forEach(x => { if (x.removed) delete LINK.members[x.id]; else LINK.members[x.id] = x.data; }); onMembers(); }, e => console.warn(e)));
 }
 function stopSync(){ LINK.unsub.forEach(f => { try { f(); } catch(e){} }); LINK.unsub = []; }
@@ -200,10 +227,10 @@ function flush(){ clearTimeout(saveT); saveT = null; saveQ = saveQ.then(doFlush)
 const canWrite = c => isSup() || ((isDen() || isDir()) && c.dentist === LINK.user.uid);
 const fire = p => p && p.catch && p.catch(e => { console.error(e); syncState('err', e); });
 async function doFlush(){
-  if (!S || !LINK.K) return;
+  if (!S || (!LINK.K && !LINK.Kf)) return;
   busy++; syncState('saving');
   try {
-    for (const c of S.cases){
+    if (LINK.K) for (const c of S.cases){
       if (!canWrite(c)) continue;
       if (JSON.stringify(c) === LINK.sent.cases[c.id]) continue;
       await extern(c, c.id);
@@ -235,6 +262,21 @@ async function doFlush(){
       LINK.sent.reads[caseId] = t;
       fire(BE.set(`${COL('reads')}/${caseId}__${k}`, {case:caseId, den:c.dentist, key:k, t, u:BE.TS}));
     }
+    if (LINK.Kf){   // 売上・報酬の表（事務用の鍵で暗号化）
+      if (LINK.K) for (const c of S.cases){
+        if (!canWrite(c) || !c.submittedAt) continue;
+        const sum = finSum(c), js = JSON.stringify(sum); if (js === LINK.sent.finSum[c.id]) continue;
+        LINK.sent.finSum[c.id] = js;
+        fire(BE.set(`${COL('fin')}/${c.id}`, {den:c.dentist, sum:await encJSON(sum, 'fin-sum/' + c.id, LINK.Kf), u:BE.TS}, true));
+      }
+      if (isOff() || isSup()) for (const [id, f] of Object.entries(S.fin || {})){
+        const js = JSON.stringify(f.off || {}); if (!f.off || js === (LINK.sent.finOff[id] || '{}')) continue;
+        LINK.sent.finOff[id] = js;
+        const d = {off:await encJSON(f.off, 'fin-off/' + id, LINK.Kf), u:BE.TS};
+        if (isSup()){ const c = S.cases.find(x => x.id === id); d.den = c ? c.dentist : (f.sum || {}).dentist; }
+        fire(BE.set(`${COL('fin')}/${id}`, d, true));
+      }
+    }
     DATA2REF = new Map();
   } finally { busy--; syncState(busy ? 'saving' : 'ok'); }
 }
@@ -249,6 +291,7 @@ async function purgeCase(id, den){
   await BE.set(`${COL('cases')}/${id}`, {den, del:true, enc:'', u:BE.TS});
   for (const k of mids){ fire(BE.del(`${COL('msgs')}/${k}`)); delete LINK.docs.msgs[k]; delete LINK.sent.msgs[k]; }
   for (const k of rids){ fire(BE.del(`${COL('reads')}/${k}`)); delete LINK.docs.reads[k]; }
+  fire(BE.del(`${COL('fin')}/${id}`)); if (S.fin) delete S.fin[id]; if (LINK.docs.fin) delete LINK.docs.fin[id];
   for (const r of refs){ if (BE.delFile) fire(BE.delFile(refPath(r))); lclear('files', fkey(r)); const u = REF.get(r); if (u){ URL.revokeObjectURL(u); REF.delete(r); URL2REF.delete(u); } }
   persistDocs();
 }
@@ -293,6 +336,10 @@ function gate(kind, data){
   else if (kind === 'pass') box(`<p><b>${esc(LINK.clinic.name)}</b> の合言葉を入れてください。</p>
       <p class="muted small">合言葉は、患者さんの情報を暗号化する鍵になります。監修医から届いた合言葉を入れてください。この端末では最初の1回だけ入れます。</p>
       <input id="gPass" type="password" autocomplete="off" onkeydown="if(event.key==='Enter')unlock()"><button class="primary gbtn" onclick="unlock()">開く</button>${who()}`);
+  else if (kind === 'passOff') box(LINK.clinic.kfOff ? `<p><b>${esc(LINK.clinic.name)}</b> の<b>事務用の合言葉</b>を入れてください。</p>
+      <p class="muted small">事務の方の画面では、売上・報酬の集計だけが見られます（治療の内容は見られません）。合言葉は監修医から受け取ってください。この端末では最初の1回だけ入れます。</p>
+      <input id="gPass" type="password" autocomplete="off" onkeydown="if(event.key==='Enter')unlockOff()"><button class="primary gbtn" onclick="unlockOff()">開く</button>${who()}`
+      : `<p>監修医が、まだ事務用の合言葉を設定していません。</p><p class="muted small">設定されたら、このページを読み込み直してください。</p><button class="gbtn" onclick="location.reload()">読み込み直す</button>${who()}`);
   else if (kind === 'removed') box(`<p>この医院のメンバーから外れているため、開けません。</p><p class="muted small">必要な場合は監修医に連絡してください。</p>${who()}`);
   else if (kind === 'error') box(`<p>うまく読み込めませんでした。</p><p class="muted small">${esc(data || '')}</p><button class="gbtn" onclick="location.reload()">もう一度読み込む</button>${who()}`);
   setTimeout(() => { const i = g.querySelector('input'); if (i && !i.value) i.focus(); }, 30);
@@ -353,9 +400,14 @@ async function openClinic(cid){
     localStorage.setItem('onlink-cid-' + u.uid, cid);
     LINK.cid = cid; LINK.clinic = cl; LINK.me = {name:me.name, role:me.role}; LINK.members = {[u.uid]:me};
     ROLE = me.role === 'den' ? 'den:' + u.uid : me.role;
+    if (me.role === 'off'){
+      const Kf = await lget('keys', cid + '/' + u.uid + '/kf');
+      if (!Kf) return gate('passOff');
+      LINK.K = null; LINK.Kf = Kf; return await enter();
+    }
     const K = await lget('keys', cid + '/' + u.uid);
     if (!K) return gate('pass');
-    LINK.K = K; await enter();
+    LINK.K = K; LINK.Kf = null; await enter();
   } catch(e){ console.error(e); gate('error', e.code || e.message); }
 }
 async function unlock(){
@@ -364,13 +416,18 @@ async function unlock(){
   try { const K = await openKey(p, LINK.clinic.kw, false); await lput('keys', LINK.cid + '/' + LINK.user.uid, K); LINK.K = K; await enter(); }
   catch(e){ gmsg('合言葉が違います'); }
 }
+async function unlockOff(){
+  const p = $('#gPass').value; if (!p) return; gmsg('確認しています…');
+  try { const Kf = await openKfOff(p, LINK.clinic.kfOff); await lput('keys', LINK.cid + '/' + LINK.user.uid + '/kf', Kf); LINK.Kf = Kf; LINK.K = null; await enter(); }
+  catch(e){ gmsg('合言葉が違います'); }
+}
 async function enter(){ ungate(); UI.caseId = null; UI.tab = 'data'; await startSync(); }
 async function logout(){
   if (S && (busy || saveT)) await flush();
   stopSync();
   if (LINK.user){ await lclear('kv', 'docs:'); await lclear('files', ''); await lclear('keys', ''); }
   REF.forEach(u => URL.revokeObjectURL(u)); REF.clear(); URL2REF.clear();
-  LINK.K = null; LINK.cid = null; S = null;
+  LINK.K = null; LINK.Kf = null; LINK.cid = null; S = null;
   await BE.signOut();
 }
 
@@ -382,18 +439,18 @@ function openAccount(){
     <div class="acList">
       <button onclick="renameSelf()">✏ 自分の表示名を変える</button>
       ${isSup() ? `<button onclick="openMembers()">👥 メンバーと招待</button>` : ''}
-      ${seeAll() ? `<button onclick="closeModal();openStats()">📊 新規相談の件数</button><button onclick="closeModal();openRecord(null)">📄 月次の指導記録</button>` : ''}
-      <button onclick="closeModal();openNotifSettings()">⚙ 通知の設定</button>
+      ${seeAll() ? `<button onclick="closeModal();openFin()">💴 売上・報酬</button><button onclick="closeModal();openStats()">📊 新規相談の件数</button><button onclick="closeModal();openRecord(null)">📄 月次の指導記録</button>` : ''}
+      ${isOff() ? '' : `<button onclick="closeModal();openNotifSettings()">⚙ 通知の設定</button>`}
       ${isSup() ? `<button onclick="openChangePass()">🔑 合言葉を変える</button>` : ''}
       ${others.length ? others.map(id => `<button onclick="closeModal();switchClinic('${esc(id)}')">🏥 ${esc(LINK.clinics[id])} に切り替える</button>`).join('') : ''}
       <button onclick="closeModal();logout()">ログアウト（この端末から鍵と控えを消す）</button>
     </div><div class="row" style="justify-content:flex-end;margin-top:10px"><button onclick="closeModal()">閉じる</button></div></div>`;
   openModal();
 }
-async function switchClinic(cid){ if (busy || saveT) await flush(); stopSync(); LINK.K = null; S = null; await openClinic(cid); }
+async function switchClinic(cid){ if (busy || saveT) await flush(); stopSync(); LINK.K = null; LINK.Kf = null; S = null; await openClinic(cid); }
 async function openMembers(){
   const M = LINK.members, inv = await BE.list(COL('invites')).catch(() => []);
-  const order = {sup:0, den:1, dir:2};
+  const order = {sup:0, den:1, dir:2, off:3};
   $('#modalIn').innerHTML = `<div class="mSheet"><h3 style="margin-top:0">メンバーと招待</h3>
     <table class="memTab">${Object.entries(M).sort((a, b) => order[a[1].role] - order[b[1].role] || a[1].name.localeCompare(b[1].name, 'ja')).map(([id, m]) => `<tr><td><b>${esc(m.name)}</b><br><small class="muted">${esc(m.email || '')}</small></td>
       <td><select onchange="setMemberRole('${id}',this.value)" ${id === LINK.user.uid ? 'disabled' : ''}>${Object.entries(ROLE_NAME).map(([k, n]) => `<option value="${k}" ${m.role === k ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
@@ -401,7 +458,10 @@ async function openMembers(){
     ${inv.length ? `<h4>招待中（まだ参加していない）</h4><table class="memTab">${inv.map(x => `<tr><td><b>${esc(x.data.name)}</b><br><small class="muted">${esc(x.id)}</small></td><td>${esc(ROLE_NAME[x.data.role])}</td><td><button class="mini" onclick="cancelInvite('${esc(x.id)}')">取り消す</button></td></tr>`).join('')}</table>` : ''}
     <h4>新しく招待する</h4>
     <div class="invF"><input id="ivName" placeholder="表示名（例：田中先生）"><input id="ivMail" type="email" placeholder="メールアドレス（Googleアカウントのもの）">
-      <select id="ivRole"><option value="den">担当医</option><option value="dir">院長</option><option value="sup">監修医</option></select><button class="primary" onclick="sendInvite()">招待する</button></div>
+      <select id="ivRole"><option value="den">担当医</option><option value="dir">院長</option><option value="off">事務（売上・報酬だけ）</option><option value="sup">監修医</option></select><button class="primary" onclick="sendInvite()">招待する</button></div>
+    <h4>事務用の合言葉</h4>
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="small">${LINK.clinic.kfOff ? '✅ 設定済み' : '⚠ まだ設定していません'}</span><button class="mini" onclick="openOffPass()">${LINK.clinic.kfOff ? '変える' : '設定する'}</button></div>
+    <p class="muted small">事務の方は、医院の合言葉ではなく<b>事務用の合言葉</b>で開きます。事務の方の画面では売上・報酬の集計だけが見られ、治療の内容は暗号を解けないので見られません。</p>
     <p class="muted small">招待した人は、このアプリのURLを開いて、そのメールアドレスでログインすると参加できます。<b>合言葉は別に</b>伝えてください（このアプリからは送られません）。<br>メンバーから外すと、その人はすぐに開けなくなります。</p>
     <div class="gmsg" id="gmsg"></div>
     <div class="row" style="justify-content:flex-end;margin-top:10px"><button onclick="closeModal()">閉じる</button></div></div>`;
@@ -449,6 +509,20 @@ async function changePass(){
   let K; try { K = await openKey(o, LINK.clinic.kw, true); } catch(e){ return gmsg('いまの合言葉が違います'); }
   await guard(async () => { const kw = await wrapWith(p1, K); await BE.set(`clinics/${LINK.cid}`, {kw}, true); LINK.clinic.kw = kw; closeModal(); alertMsg('合言葉を変えました。'); });
 }
+function openOffPass(){
+  $('#modalIn').innerHTML = `<h3 style="margin-top:0">事務用の合言葉</h3><p class="small">事務の方が最初に入れる合言葉です。医院の合言葉とは<b>違うもの</b>にしてください。</p>${passFields()}
+    <div class="gmsg" id="gmsg"></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button onclick="openMembers()">やめる</button><button class="primary" onclick="saveOffPass()">決定</button></div>`;
+  openModal();
+}
+async function saveOffPass(){
+  const p1 = $('#gP1').value, p2 = $('#gP2').value;
+  if (!passOK(p1)) return gmsg('合言葉は10文字以上にしてください'); if (p1 !== p2) return gmsg('合言葉が一致しません');
+  if (!LINK.clinic.kfK) await ensureKf();
+  gmsg('設定しています…'); await guard(async () => { await setOffPass(p1); openMembers(); });
+}
+/* 売上・報酬の設定（検査代・歩合）は医院の設定に置き、事務・監修医が直せる */
+function finSetGet(){ return Object.assign({exam:0, rate:25}, (LINK.clinic && LINK.clinic.finSet) || {}); }
+function finSetPut(v){ LINK.clinic.finSet = v; fire(BE.set(`clinics/${LINK.cid}`, {finSet:v}, true)); }
 function alertMsg(t){ $('#modalIn').innerHTML = `<p>${esc(t)}</p><div class="row" style="justify-content:flex-end"><button class="primary" onclick="closeModal()">OK</button></div>`; openModal(); }
 
 /* ---------- 起動 ---------- */
