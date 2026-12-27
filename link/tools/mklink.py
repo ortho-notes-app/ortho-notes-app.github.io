@@ -58,8 +58,8 @@ body.gated > header, body.gated > #mhead, body.gated > .app, body.gated > .mAct{
 rep("</style>\n</head>", CSS + "</style>\n</head>")
 
 # --- ヘッダー ---
-cut('<span class="logo">Ortho Notes Link</span>', '</header>',
-    '<span class="logo">Ortho Notes Link</span><span class="clinicN" id="clinicName"></span>\n  <span class="sp"></span><span class="syncSt" id="syncSt"></span>\n'
+cut('<span class="logo"', '</header>',
+    '<span class="logo" onclick="goHome()" style="cursor:pointer" title="最初の画面に戻る">Ortho Notes Link</span><span class="clinicN" id="clinicName"></span>\n  <span class="sp"></span><span class="syncSt" id="syncSt"></span>\n'
     '  <button class="hbtn bell" id="bellBtn" onclick="openBell()" title="お知らせ">🔔<span class="bn"></span></button>\n'
     '  <button class="hbtn meBtn" id="meBtn" onclick="openAccount()" title="アカウント・メンバー"></button>\n')
 # デモの注意書きは出さない
